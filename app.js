@@ -400,7 +400,7 @@
         f.elements.commission_due.value=String(Math.round(amount*rate/100));
       };
       f.elements.deal_type.onchange=()=>{const type=f.elements.deal_type.value;f.elements.commission_payer_role.value=type==='Sale'?'Seller':'Landlord';calc();};
-      f.elements.commission_payer_role.onchange=calc;f.elements.deal_amount.oninput=calc;
+      f.elements.commission_payer_role.onchange=calc;f.elements.deal_amount.oninput=calc;calc();
     }
   }
   async function review(r){
