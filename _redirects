@@ -1,2 +1,1 @@
-# Admin workspace is served from its own page.
-
+# Public site routes only. The admin workspace is deployed as a separate Netlify site.
