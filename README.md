@@ -4,13 +4,15 @@ Shahdadpur property marketplace and installable PWA.
 
 ## Pages
 
-- Home, sale, rent, installments and saved listings
+- Home, sale, rent and saved listings
 - Property details and WhatsApp inquiries
 - Property submission with up to three photos
 - Plot marking map at /map/
 - Admin workspace at /#admin
 
-The admin workspace includes submissions, properties, contacts, societies, plans, images, features, commission settings, transactions, advertisements, admin users, logs, verification and website settings. An existing authorized Supabase admin account is required.
+The admin workspace includes submissions, properties, contacts, images, features, transactions, advertisements, admin users, logs, verification and website settings. Business settings control commission percentages, city areas and property types. An existing authorized Supabase admin account is required.
+
+Homepage advertisements can be images or videos. Set their start and end dates and activate one advertisement at a time. Videos use playback controls.
 
 ## Run
 
