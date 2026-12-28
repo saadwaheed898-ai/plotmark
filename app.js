@@ -406,7 +406,7 @@
   async function route(){
     const seq=++routeSeq;const hash=location.hash.slice(1)||'home';
     if(modal.open)modal.close();
-    if(hash==='admin'&&location.pathname!=='/admin-panel'){location.replace('/admin-panel');return;}
+    if(hash==='admin'&&location.pathname.replace(/\/$/,'')!=='/admin-panel'){location.replace('/admin-panel/');return;}
     if(location.pathname.replace(/\/$/,'')==='/admin-panel'){await adminRoute();return;}
     if(['about','contact','privacy','terms'].includes(hash)){info(hash);return;}
     if(hash==='sale')filter.type='For sale';else if(hash==='rent')filter.type='For rent';else if(hash==='home'||hash==='sell')filter.type='All properties';
