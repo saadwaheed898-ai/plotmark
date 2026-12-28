@@ -1,5 +1,6 @@
 {
   "name":"PlotMark Properties",
+  "description":"Shahdadpur property sale and rent marketplace.",
   "short_name":"PlotMark",
   "start_url":"./",
   "scope":"./",
