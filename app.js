@@ -3,6 +3,7 @@
   const cfg=window.PLOTMARK_CONFIG;
   const db=window.supabase?.createClient(cfg.url,cfg.key);
   const app=document.getElementById('app'), modal=document.getElementById('modal');
+  const publicUrl='https://velvety-bombolone-ec8046.netlify.app/';
   const content=document.getElementById('modal-content');
   const $=id=>document.getElementById(id);
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -23,9 +24,10 @@
   function toast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,4000);}
   function error(e){return e?.message||String(e||'Please try again.');}
   function header(admin=false){
-    return `<header class="header"><nav class="nav"><a class="brand" href="/">${logo}<span><strong>Plot <span style="color:#287e6c">Mark</span></strong><small>Shahdadpur property marketplace</small></span></a>
-      <div class="navlinks">${admin?'<a href="/">Website</a>':`<a href="#sale">Buy</a><a href="#sell">Sell</a><a href="#rent">Rent</a><a href="#saved">Saved</a><a class="optional" href="/map/">Map</a>`}</div>
-      ${admin?'<button id="signout">Sign out</button>':'<button class="primary" id="post">＋ Post property</button>'}</nav></header>`;
+    const home=window.PLOTMARK_ADMIN_PAGE?publicUrl:'/';
+    return `<header class="header"><nav class="nav"><a class="brand" href="${home}">${logo}<span><strong>Plot <span style="color:#287e6c">Mark</span></strong><small>Shahdadpur property marketplace</small></span></a>
+      <div class="navlinks">${admin||window.PLOTMARK_ADMIN_PAGE?`<a href="${home}">Website</a>`:`<a href="#sale">Buy</a><a href="#sell">Sell</a><a href="#rent">Rent</a><a href="#saved">Saved</a><a class="optional" href="/map/">Map</a>`}</div>
+      ${admin?'<button id="signout">Sign out</button>':window.PLOTMARK_ADMIN_PAGE?'':'<button class="primary" id="post">＋ Post property</button>'}</nav></header>`;
   }
   function footer(){return `<footer class="footer"><div class="container row"><span>© PlotMark · Shahdadpur</span><div><a href="#about">About</a><a href="#contact">Contact</a><a href="#privacy">Privacy</a><a href="#terms">Terms</a></div></div></footer>`;}
   function bindHeader(){if($('post'))$('post').onclick=postForm;if($('signout'))$('signout').onclick=async()=>{await db.auth.signOut();adminUser=null;route();};}
@@ -406,6 +408,7 @@
   async function route(){
     const seq=++routeSeq;const hash=location.hash.slice(1)||'home';
     if(modal.open)modal.close();
+    if(window.PLOTMARK_ADMIN_PAGE){await adminRoute();return;}
     if(hash==='admin'&&location.pathname.replace(/\/$/,'')!=='/admin-panel'){location.replace('/admin-panel/');return;}
     if(location.pathname.replace(/\/$/,'')==='/admin-panel'){await adminRoute();return;}
     if(['about','contact','privacy','terms'].includes(hash)){info(hash);return;}
@@ -428,7 +431,7 @@
     }
   }
   window.addEventListener('hashchange',route);
-  if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+  if('serviceWorker' in navigator&&!window.PLOTMARK_ADMIN_PAGE&&!location.pathname.startsWith('/admin-panel'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
   route();
 })();
 
