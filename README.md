@@ -17,12 +17,14 @@ A Shahdadpur-first property marketplace and installable public PWA.
 Both deployments use this repository and the same Supabase project, but they are published as two separate Cloudflare Pages sites:
 
 ### Public site
-- Build command: leave blank.\n- Project name: `plotmark-shahdadpur`.
+- Build command: leave blank.
+- Project name: `plotmark-shahdadpur`.
 - Publish directory: `.`
 - Custom domain: `plotmark.pk` (after DNS is configured).
 
 ### Admin site
-- Build command: `node build-admin.cjs`\n- Project name: `plotmark-admin`
+- Build command: `node build-admin.cjs`
+- Project name: `plotmark-admin`
 - Publish directory: `admin-dist`
 - Custom domain: `admin.plotmark.pk` (after DNS is configured).
 - The build script creates SPA fallback routing so `/login` and `/dashboard` reload correctly.
