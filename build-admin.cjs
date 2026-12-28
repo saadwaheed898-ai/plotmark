@@ -1,11 +1,14 @@
 const fs=require('node:fs');
 const path=require('node:path');
-const out=path.join(__dirname,'admin-dist');
+const root=__dirname;
+const out=path.join(root,'admin-dist');
+fs.rmSync(out,{recursive:true,force:true});
 fs.mkdirSync(out,{recursive:true});
 for(const file of ['app.js','style.css','supabase.js','config.js','icon-192.png','icon-512.png','manifest.webmanifest']){
-  fs.copyFileSync(path.join(__dirname,file),path.join(out,file));
+  fs.copyFileSync(path.join(root,file),path.join(out,file));
 }
-const html=fs.readFileSync(path.join(__dirname,'admin-panel','index.html'),'utf8')
+const html=fs.readFileSync(path.join(root,'admin-panel','index.html'),'utf8')
   .replace('<script src="./supabase.js">','<script>window.PLOTMARK_ADMIN_PAGE=true;</script>\n  <script src="./supabase.js">');
 fs.writeFileSync(path.join(out,'index.html'),html);
-
+fs.writeFileSync(path.join(out,'_redirects'),'/* /index.html 200\n');
+console.log('PlotMark admin site built in admin-dist/');
