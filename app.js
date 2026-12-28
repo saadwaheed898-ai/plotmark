@@ -3,7 +3,7 @@
   const cfg=window.PLOTMARK_CONFIG;
   const db=window.supabase?.createClient(cfg.url,cfg.key);
   const app=document.getElementById('app'), modal=document.getElementById('modal');
-  const publicUrl='https://plotmark.pk/';
+  const publicUrl='https://plotmark-shahdadpur.pages.dev/';
   const content=document.getElementById('modal-content');
   const $=id=>document.getElementById(id);
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -25,7 +25,7 @@
   function error(e){return e?.message||String(e||'Please try again.');}
   function header(admin=false){
     const home=window.PLOTMARK_ADMIN_PAGE?publicUrl:'/';
-    return `<header class="header"><nav class="nav"><a class="brand" href="${home}">${logo}<span><strong>Plot <span style="color:#287e6c">Mark</span></strong><small>Shahdadpur property marketplace</small></span></a>
+    return `<header class="header"><nav class="nav"><a class="brand" href="${home}">${logo}<span><strong>Plot<span style="color:#287e6c">Mark</span></strong><small>Shahdadpur property marketplace</small></span></a>
       <div class="navlinks">${admin||window.PLOTMARK_ADMIN_PAGE?`<a href="${home}">Website</a>`:`<a href="#sale">Buy</a><a href="#sell">Sell</a><a href="#rent">Rent</a><a href="#saved">Saved</a><a class="optional" href="/map/">Map</a>`}</div>
       ${admin?'<button id="signout">Sign out</button>':window.PLOTMARK_ADMIN_PAGE?'':'<button class="primary" id="post">＋ Post property</button>'}</nav></header>`;
   }
@@ -465,7 +465,7 @@
     const seq=++routeSeq;const hash=location.hash.slice(1)||'home';
     if(modal.open)modal.close();
     if(window.PLOTMARK_ADMIN_PAGE){await adminRoute();return;}
-    if(hash==='admin'){location.replace('https://admin.plotmark.pk/login');return;}
+    if(hash==='admin'){location.replace('https://plotmark-admin.pages.dev/login');return;}
     if(location.pathname.replace(/\/$/,'')==='/admin-panel'){location.replace('https://admin.plotmark.pk/login');return;}
     if(['about','contact','privacy','terms'].includes(hash)){await loadSettings().catch(()=>{});info(hash);return;}
     if(hash==='sale')filter.type='For sale';else if(hash==='rent')filter.type='For rent';else if(hash==='home'||hash==='sell')filter.type='All properties';
@@ -503,7 +503,7 @@
   window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstallPrompt=e;if(!installPromptShown)setTimeout(maybeShowInstallPrompt,900);});
   window.addEventListener('appinstalled',()=>{localStorage.setItem('pm-installed','yes');deferredInstallPrompt=null;if(modal.open)modal.close();});
   window.addEventListener('hashchange',route);
-  if('serviceWorker' in navigator&&!window.PLOTMARK_ADMIN_PAGE&&!location.pathname.startsWith('/admin-panel'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
   route();
 })();
 
