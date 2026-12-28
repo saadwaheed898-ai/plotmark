@@ -195,7 +195,13 @@
     if(!session){adminUser=null;login();return;}
     const {data,error:e}=await db.from('admin_users').select('user_id,email,role,is_active').eq('user_id',session.user.id).maybeSingle();
     if(e||!data?.is_active||data.role!=='admin'){await db.auth.signOut();adminUser=null;login('This account has no active admin workspace access.');return;}
-    adminUser=session.user;await adminPage();
+    adminUser=session.user;
+    const {data:commissionRows,error:commissionError}=await db.from('commission_settings').select('transaction_type,payer_role,commission_value,is_enabled');
+    if(commissionError){login('Unable to load commission controls.');return;}
+    const commissionPolicy={...defaultPolicy,seller_enabled:false,buyer_enabled:false,landlord_enabled:false,tenant_enabled:false};
+    for(const row of commissionRows||[]){const key=({Seller:'seller',Buyer:'buyer',Landlord:'landlord',Tenant:'tenant'})[row.payer_role];if(key){commissionPolicy[key]=Number(row.commission_value)||0;commissionPolicy[key+'_enabled']=!!row.is_enabled;}}
+    settings.commission_policy=commissionPolicy;
+    await adminPage();
   }
   function login(err=''){
     if(window.PLOTMARK_ADMIN_PAGE)history.replaceState(null,'','/login');
@@ -263,11 +269,9 @@
             .eq('transaction_type',transaction).eq('payer_role',payer).select('commission_id').single();
           if(result.error)throw result.error;
         }
-        const result=await db.from('website_settings').upsert([
-          {setting_key:'commission_policy',setting_value:{...next,...enabled}},
-          {setting_key:'city_areas',setting_value:areas}
-        ],{onConflict:'setting_key'}).select('setting_key');
-        if(result.error||result.data?.length!==2)throw result.error||Error('Settings could not be saved.');
+        const result=await db.from('website_settings').upsert(
+          {setting_key:'city_areas',setting_value:areas},{onConflict:'setting_key'}).select('setting_key');
+        if(result.error||result.data?.length!==1)throw result.error||Error('Areas could not be saved.');
         settings.commission_policy={...next,...enabled};settings.city_areas=cityAreas=areas;
         await log('update','business_settings','commission_policy');toast('Business settings saved');
       }catch(err){$('business-error').hidden=false;$('business-error').textContent=error(err);}
@@ -444,7 +448,7 @@
   function info(page){
     const text={
       about:['About PlotMark','PlotMark helps buyers, renters and property owners explore the Shahdadpur property market. Listings are reviewed by the PlotMark team before publication.'],
-      contact:['Contact PlotMark',`For property inquiries, use the WhatsApp button on a listing. ${settings.contact_phone?'Phone: '+settings.contact_phone+'. ':''}${settings.contact_email?'Email: '+settings.contact_email+'. ':''}`],
+      contact:['Contact PlotMark',`For property inquiries, use the WhatsApp button on a listing. ${settings.contact_phone?'Phone: '+settings.contact_phone+'. ':''}${settings.contact_email?'Email: '+settings.contact_email+'. ':''}${settings.whatsapp_number?'WhatsApp: +'+settings.whatsapp_number+'. ':''}`],
       privacy:['Privacy','Private owner contact details and internal review information are intended for the PlotMark team. Property submissions are reviewed before publication.'],
       terms:['Terms and conditions','Property information is supplied by submitters and should be independently verified before any transaction. Contact PlotMark for current availability and details.']
     }[page];
