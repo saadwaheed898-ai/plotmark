@@ -1,27 +1,25 @@
-# Shahdadpur Plot Map
+# PlotMark Properties
 
-A mobile-friendly progressive web app for marking plots in Shahdadpur, Sindh.
+Shahdadpur property marketplace and installable PWA.
 
-## Use
+## Pages
 
-1. Serve this folder on an HTTPS website, or run it locally for testing.
-2. Open the app in a modern browser. On supported browsers, use **Install app** or the browser's install / Add to Home Screen menu.
-3. Choose **Mark pin** and tap a location, or **Draw boundary** and tap at least three corners, then choose **Finish**.
-4. Enter a plot name, locality, status and optional notes. Save the plot.
-5. Use **View**, **Edit** and **Delete** on saved plots. Export a JSON backup and import it on another device if needed.
+- Home, sale, rent, installments and saved listings
+- Property details and WhatsApp inquiries
+- Property submission with up to three photos
+- Plot marking map at /map/
+- Admin workspace at /#admin
 
-## Run locally
+The admin workspace includes submissions, properties, contacts, societies, plans, images, features, commission settings, transactions, advertisements, admin users, logs, verification and website settings. An existing authorized Supabase admin account is required.
 
-From this folder, with Python installed:
+## Run
+
+Serve this directory with a local HTTP server. Netlify can publish the directory directly.
 
     python -m http.server 8000
 
-Open http://localhost:8000 in your browser. Installation and location access generally require HTTPS or localhost. For a phone on a network, deploy to HTTPS to use these features.
+The app uses the existing PLOT MARK Supabase project. Its live database must permit the intended app operations. The fallback catalogue is a published snapshot and does not update automatically. The current snapshot contains no approved properties.
 
-## Data and map
+## Assets
 
-Plot data is stored in the current browser on the current device. There is no account, server database or automatic cross-device sync. Export backups before clearing browser data. Import merges plots by ID and skips existing IDs.
-
-The basemap uses OpenStreetMap tiles and needs an internet connection. The app shell is cached after the first successful visit, and saved plot details remain available offline. The map may be blank offline. The map and calculated areas are approximate and do not establish legal property boundaries.
-
-Map data © OpenStreetMap contributors. See https://www.openstreetmap.org/copyright.
+The hero photograph is from Unsplash, image identifier photo-1600596542815-ffad4c1539a9. The bundled Supabase JavaScript library is distributed under the MIT license.

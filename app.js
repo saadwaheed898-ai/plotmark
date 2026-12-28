@@ -1,239 +1,358 @@
 (() => {
   'use strict';
-  const $ = id => document.getElementById(id);
-  const map = $('map'), tiles = $('tiles'), overlay = $('overlay');
-  const home = {lat:25.9223, lng:68.6210};
-  const storageKey = 'shahdadpur-plots-v1';
-  let center = {...home}, zoom = 15, mode = '', draft = [], editing = null, selected = null;
-  let plots = [], drag = null, messageTimer, installPrompt;
-  const clamp = (n,a,b) => Math.max(a,Math.min(b,n));
-  const wrap = (n,m) => ((n % m) + m) % m;
-  function project(p,z=zoom) {
-    const size = 256 * 2**z, s = Math.sin(clamp(p.lat,-85.0511,85.0511)*Math.PI/180);
-    return {x:(p.lng+180)/360*size,y:(0.5-Math.log((1+s)/(1-s))/(4*Math.PI))*size};
+  const cfg=window.PLOTMARK_CONFIG;
+  const db=window.supabase?.createClient(cfg.url,cfg.key);
+  const app=document.getElementById('app'), modal=document.getElementById('modal');
+  const content=document.getElementById('modal-content');
+  const $=id=>document.getElementById(id);
+  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const opts=(items,selected='')=>items.map(v=>`<option value="${esc(v)}" ${String(v)===String(selected)?'selected':''}>${esc(v)}</option>`).join('');
+  const field=(label,name,type='text',value='',extra='')=>`<label class="field"><span>${esc(label)}</span><input name="${esc(name)}" type="${type}" value="${esc(value)}" ${extra}></label>`;
+  const select=(label,name,items,value='',extra='')=>`<label class="field"><span>${esc(label)}</span><select name="${esc(name)}" ${extra}>${opts(items,value)}</select></label>`;
+  const area=(label,name,value='')=>`<label class="field full"><span>${esc(label)}</span><textarea name="${esc(name)}" rows="3">${esc(value)}</textarea></label>`;
+  const money=n=>new Intl.NumberFormat('en-PK',{maximumFractionDigits:0}).format(Number(n)||0);
+  const logo=`<span class="mark"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 15 16 4l12 11v13H4Z"/><path d="M12 28V17h8v11"/></svg></span>`;
+  let filter={type:'All properties',area:'',category:'',id:'',sort:'Recent'}, listings=[], settings={};
+  let adminUser=null, adminSection='Overview', adminRows=[], routeSeq=0, toastTimer, sponsored=null;
+  const types=['Property Sale','Property Rent','Housing Society Installment'];
+  const categories=['Plot','House','Shop','Office','Residential','Commercial'];
+  const dbType=t=>({'Property Sale':'Sale','Property Rent':'Rent','Housing Society Installment':'Installment'}[t]||t);
+  const displayType=t=>({Sale:types[0],Rent:types[1],Installment:types[2]}[t]||t);
+  function toast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,4000);}
+  function error(e){return e?.message||String(e||'Please try again.');}
+  function header(admin=false){
+    return `<header class="header"><nav class="nav"><a class="brand" href="#home">${logo}<span><strong>Plot <span style="color:#287e6c">Mark</span></strong><small>Shahdadpur property marketplace</small></span></a>
+      <div class="navlinks">${admin?'<a href="#home">Website</a>':`<a href="#sale">Buy</a><a href="#rent">Rent</a><a class="optional" href="#installments">Plans</a><a href="#saved">Saved</a><a class="optional" href="./map/">Map</a>`}</div>
+      ${admin?'<button id="signout">Sign out</button>':'<button class="primary" id="post">＋ Post property</button>'}</nav></header>`;
   }
-  function unproject(x,y,z=zoom) {
-    const size=256*2**z;
-    return {lng:wrap(x/size*360,360)-180,lat:Math.atan(Math.sinh(Math.PI*(1-2*clamp(y,0,size)/size)))*180/Math.PI};
+  function footer(){return `<footer class="footer"><div class="container row"><span>© PlotMark · Shahdadpur</span><div><a href="#about">About</a><a href="#contact">Contact</a><a href="#privacy">Privacy</a><a href="#terms">Terms</a></div></div></footer>`;}
+  function bindHeader(){if($('post'))$('post').onclick=postForm;if($('signout'))$('signout').onclick=async()=>{await db.auth.signOut();adminUser=null;route();};}
+  function openModal(title,html){
+    content.innerHTML=`<div class="modalhead"><h2>${esc(title)}</h2><button id="close-modal" aria-label="Close">✕</button></div>${html}`;
+    $('close-modal').onclick=()=>modal.close();if(!modal.open)modal.showModal();
   }
-  function screen(p) {
-    const a=project(p), c=project(center), size=256*2**zoom;
-    let dx=a.x-c.x; dx-=Math.round(dx/size)*size;
-    return {x:map.clientWidth/2+dx,y:map.clientHeight/2+a.y-c.y};
+  function savedIds(){try{return JSON.parse(localStorage.getItem('pm-saved')||'[]')}catch{return []}}
+  function toggleSave(id){const ids=savedIds();localStorage.setItem('pm-saved',JSON.stringify(ids.includes(id)?ids.filter(v=>v!==id):[...ids,id]));renderCards();}
+  async function loadSettings(){
+    const {data}=await db.from('website_settings').select('setting_key,setting_value');
+    if(data)settings=Object.fromEntries(data.map(r=>[r.setting_key,r.setting_value]));
   }
-  function at(x,y) {
-    const c=project(center);
-    return unproject(c.x+x-map.clientWidth/2,c.y+y-map.clientHeight/2);
+  async function loadSponsored(){
+    const now=new Date().toISOString();
+    const {data}=await db.from('advertisements').select('title,media_type,media_url,starts_at,ends_at')
+      .eq('status','active').lte('starts_at',now).gte('ends_at',now).order('created_at',{ascending:false}).limit(1);
+    sponsored=data?.[0]||null;
   }
-  function message(s) {
-    $('map-message').textContent=s; $('map-message').hidden=false;
-    clearTimeout(messageTimer); messageTimer=setTimeout(()=>$('map-message').hidden=true,3500);
+  function adBlock(){
+    if(!sponsored?.media_url)return '';
+    const a=sponsored;
+    return `<section class="notice"><div class="eyebrow">Sponsored</div>
+      <p><strong>${esc(a.title||'Sponsored property')}</strong></p>
+      ${a.media_type==='image'?`<img src="${esc(a.media_url)}" alt="Sponsored advertisement" style="max-width:100%;max-height:220px;border-radius:9px">`:
+        `<video controls preload="none" src="${esc(a.media_url)}" style="max-width:100%;max-height:220px"></video>`}</section>`;
   }
-  const tileCache = new Map();
-  function renderMap() {
-    const w=map.clientWidth,h=map.clientHeight;
-    if(!w||!h)return;
-    const c=project(center), left=c.x-w/2, top=c.y-h/2, n=2**zoom;
-    const keep=new Set();
-    for(let x=Math.floor(left/256);x<=Math.floor((left+w)/256);x++){
-      for(let y=Math.floor(top/256);y<=Math.floor((top+h)/256);y++){
-        if(y<0||y>=n)continue;
-        const key=zoom+'/'+x+'/'+y; keep.add(key);
-        let img=tileCache.get(key);
-        if(!img){
-          img=document.createElement('img');img.alt='';img.draggable=false;
-          img.src='https://tile.openstreetmap.org/'+zoom+'/'+wrap(x,n)+'/'+y+'.png';
-          tileCache.set(key,img);tiles.append(img);
+  async function loadListings(){
+    const {data,error:e}=await db.from('properties').select('id,public_id,title,city,type,purpose,price,area,status,category,neighborhood,description,price_mode,price_label,area_unit,bedrooms,bathrooms,payment_terms,housing_society_id,published_at,created_at').eq('approval_status','approved').eq('is_active',true).order('created_at',{ascending:false});
+    if(e)throw e;listings=data||[];
+    if(listings.length){
+      const {data:images}=await db.from('property_images').select('property_id,image_url,is_cover,sort_order').in('property_id',listings.map(p=>p.id)).order('sort_order');
+      for(const p of listings){const imgs=(images||[]).filter(i=>i.property_id===p.id&&i.image_url);p.images=imgs.sort((a,b)=>Number(b.is_cover)-Number(a.is_cover)).map(i=>i.image_url);}
+    }
+  }
+  function price(p){return p.price_mode==='Contact for Price'?'Contact for Price':`Rs. ${money(p.price)}${p.price_mode==='Negotiable'?' · Negotiable':''}`;}
+  function renderHome(){
+    const saved=location.hash==='#saved';
+    const isHome=!location.hash||location.hash==='#home';
+    const tabs=['All properties','For sale','For rent','Installments'];
+    app.innerHTML=header()+`<section class="hero"><div class="container"><h1>Find your next<br><em>property.</em></h1><p>Explore homes, plots and rentals in Shahdadpur with listings reviewed by the PlotMark team.</p><div class="trust"><span>Admin-reviewed listings</span><span>Private contact details</span></div></div></section>
+      <div class="container"><section class="searchbox"><div class="searchtop"><div><div class="eyebrow">Property search</div><h2>Explore the market</h2></div>
+      <div class="tabs">${tabs.map(t=>`<button data-tab="${t}" class="${filter.type===t?'active':''}">${t}</button>`).join('')}</div></div>
+      <form id="search" class="searchfields">${select('Area in Shahdadpur','area',['All areas',...Array.from(new Set(listings.map(p=>p.neighborhood).filter(Boolean))).sort()],filter.area||'All areas')}
+      ${select('Property type','category',['All types',...categoriesFor()],filter.category||'All types')}
+      ${field('Property ID','id','text',filter.id,'placeholder="e.g. PM-000001"')}<button class="primary">⌕ Search</button></form></section>
+      <div class="commission"><strong>Commission guide</strong><span>Sale seller 0.5%</span><span>Rent landlord 0.5%</span><span>Buyer / tenant 0%</span></div>
+      ${adBlock()}
+      <section class="collection"><div class="sectionhead"><div><div class="eyebrow">Property collection</div><h2 class="section-title">${saved?'Saved properties':'Explore properties'}</h2><p class="subtle" id="result-count"></p></div>
+      ${select('Sort by','sort',['Recent','Price low to high','Price high to low'],filter.sort)}</div><div id="results"></div></section></div>`+footer();
+    bindHeader();
+    document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{filter.type=b.dataset.tab;filter.category='';if(saved)location.hash='home';else renderHome();});
+    $('search').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);filter.area=f.get('area')==='All areas'?'':f.get('area');filter.category=f.get('category')==='All types'?'':f.get('category');filter.id=f.get('id').trim();renderCards();};
+    document.querySelector('[name=sort]').onchange=e=>{filter.sort=e.target.value;renderCards();};
+    renderCards();
+  }
+  function categoriesFor(){return categories.filter(c=>!(filter.type==='For rent'&&c==='Plot')&&filter.type!=='Installments');}
+  function renderCards(){
+    const target=$('results');if(!target)return;
+    let list=listings.filter(p=>{
+      const t=p.submission_type||p.purpose||'';
+      return (filter.type==='All properties'||dbType(({ 'For sale':types[0],'For rent':types[1],Installments:types[2]})[filter.type])===dbType(t))
+        &&(!filter.area||p.neighborhood===filter.area)&&(!filter.category||p.category===filter.category)
+        &&(!filter.id||String(p.public_id||'').toLowerCase().includes(filter.id.toLowerCase()))
+        &&(location.hash!=='#saved'||savedIds().includes(p.id));
+    });
+    if(filter.sort!=='Recent')list.sort((a,b)=>(filter.sort==='Price low to high'?1:-1)*((a.price_mode==='Contact for Price'?Infinity:Number(a.price))-(b.price_mode==='Contact for Price'?Infinity:Number(b.price))));
+    $('result-count').textContent=list.length+' properties found';
+    if(!list.length){target.innerHTML=`<div class="empty"><div class="emptyicon">⌂</div><h3>${location.hash==='#saved'?'No saved properties':'No properties found'}</h3><p class="subtle">Try another search or submit a property for review.</p><button id="empty-post">Post property</button></div>`;$('empty-post').onclick=postForm;return;}
+    target.innerHTML='<div class="cards">'+list.map(p=>`<article class="property">${p.images?.[0]?`<img src="${esc(p.images[0])}" alt="${esc(p.title)}">`:'<div class="placeholder">⌂</div>'}
+      <div class="cardbody"><span class="pill">${esc(displayType(p.submission_type||p.purpose))}</span><h3>${esc(p.title)}</h3><p class="subtle">${esc(p.neighborhood||p.city)} · ${esc(p.area)} ${esc(p.area_unit)}</p><div class="price">${esc(price(p))}</div>
+      <div class="row"><a href="#property/${encodeURIComponent(p.id)}">View details →</a><button data-save="${esc(p.id)}">${savedIds().includes(p.id)?'♥ Saved':'♡ Save'}</button></div></div></article>`).join('')+'</div>';
+    target.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>toggleSave(b.dataset.save));
+  }
+  function whatsapp(p){
+    const num=String(settings.whatsapp_number||'').replace(/\D/g,'');
+    if(!num){toast('WhatsApp number has not been configured yet.');return;}
+    const msg='Assalam-o-Alaikum, I am interested in Property ID: '+(p.public_id||p.id)+' listed on PlotMark. Please share further details.';
+    window.open('https://wa.me/'+num+'?text='+encodeURIComponent(msg),'_blank','noopener');
+  }
+  function detail(id){
+    const p=listings.find(p=>p.id===id);
+    app.innerHTML=header()+`<div class="container collection"><a href="#home">← Back to properties</a>${p?`<div class="collection"><span class="pill">${esc(displayType(p.submission_type||p.purpose))}</span>
+      <h1 class="section-title">${esc(p.title)}</h1><p class="subtle">${esc(p.neighborhood)} · ${esc(p.city)} · ${esc(p.public_id)}</p>
+      ${p.images?.map(u=>`<img src="${esc(u)}" alt="Property photo" style="max-width:100%;max-height:380px;border-radius:14px;margin:12px 8px 0 0">`).join('')||''}
+      <div class="price">${esc(price(p))}</div><p>${esc(p.area)} ${esc(p.area_unit)} · ${esc(p.category)}</p><p style="margin:14px 0">${esc(p.description)}</p>
+      <button id="wa" class="primary">Contact on WhatsApp</button> <button id="detail-save">Save property</button></div>`:'<p class="notice">Property unavailable.</p>'}</div>`+footer();
+    bindHeader();if(p){$('wa').onclick=()=>whatsapp(p);$('detail-save').onclick=()=>{toggleSave(id);toast('Saved properties updated');};}
+  }
+  function postForm(){
+    openModal('Post a property',`<p class="subtle">Your submission will be reviewed before it appears publicly.</p>
+      <form id="post-form"><div class="formgrid" style="margin-top:14px">
+      ${select('Submission type','submission_type',types,types[0])}
+      ${select('Category','category',categories,'Plot')}
+      ${field('Property title','title','text','','required maxlength="120"')}
+      ${field('Area / neighborhood','neighborhood','text','','required maxlength="100"')}
+      ${field('Private address','address','text','','maxlength="250"')}
+      ${field('Size','area','number','','required min="0.01" step="any"')}
+      ${select('Unit','area_unit',['sq ft','sq yd','marla','kanal','acre'])}
+      ${select('Price display','price_mode',['Exact','Negotiable','Contact for Price'])}
+      ${field('Asking price (PKR)','asking_price','number','','min="0" step="any"')}
+      ${select('Payment terms','payment_terms',['Cash','3 Months','6 Months','12 Months','Custom'])}
+      ${field('Custom months','custom_months','number','','min="1" max="600"')}
+      ${field('Society name','society_name')}
+      ${field('Monthly installment','monthly_installment','number','','min="0" step="any"')}
+      ${field('Semi-annual installment','semi_annual_installment','number','','min="0" step="any"')}
+      ${field('Bedrooms','bedrooms','number','','min="0"')}
+      ${field('Bathrooms','bathrooms','number','','min="0"')}
+      <div class="full"><span class="eyebrow">Utilities</span><div class="row">${['Electricity','Gas','Water'].map(v=>`<label><input type="checkbox" name="utilities" value="${v}"> ${v}</label>`).join('')}</div></div>
+      ${area('Description','description')}
+      ${field('Owner / society contact name','owner_name','text','','required')}
+      ${field('Private phone','owner_phone','tel','','required')}
+      ${select('Submitter role','submitter_role',['owner','agent','landlord','society'])}
+      <label class="field"><span>Photos (up to 3)</span><input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
+      </div><p id="post-error" hidden class="notice error"></p><div class="formactions"><button class="primary">Submit for review</button></div></form>`);
+    const form=$('post-form');
+    const refresh=()=>{const f=form.elements;const t=f.submission_type.value;f.category.innerHTML=opts(t===types[1]?categories.slice(1):categories,f.category.value);f.society_name.required=t===types[2];f.asking_price.required=f.price_mode.value!=='Contact for Price';};
+    form.elements.submission_type.onchange=refresh;form.elements.price_mode.onchange=refresh;refresh();
+    form.onsubmit=async e=>{
+      e.preventDefault();const btn=form.querySelector('button');btn.disabled=true;const f=new FormData(form);
+      const files=[...form.elements.photos.files];const id=crypto.randomUUID();const paths=[];
+      try{
+        if(files.length>3)throw Error('Please select at most 3 photos.');
+        for(const file of files){
+          if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024)throw Error('Use JPEG, PNG or WebP photos up to 5 MB each.');
+          const path=id+'/'+crypto.randomUUID()+'.'+({ 'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[file.type]);
+          const {error}=await db.storage.from(cfg.pendingBucket).upload(path,file);if(error)throw error;paths.push(path);
         }
-        img.style.left=(x*256-left)+'px';img.style.top=(y*256-top)+'px';
+        const row={submission_id:id,submission_code:'SUB-'+id.slice(0,8).toUpperCase(),submission_type:dbType(f.get('submission_type')),category:f.get('category'),title:f.get('title').trim(),city:'Shahdadpur',neighborhood:f.get('neighborhood').trim(),address:f.get('address'),area_value:Number(f.get('area')),area_unit:f.get('area_unit'),asking_price:f.get('asking_price')?Number(f.get('asking_price')):null,price_mode:f.get('price_mode'),description:f.get('description'),payment_terms:f.get('payment_terms')==='Custom'?'Custom '+f.get('custom_months')+' months':f.get('payment_terms'),society_name:f.get('society_name')||'',monthly_installment:f.get('monthly_installment')?Number(f.get('monthly_installment')):null,semi_annual_installment:f.get('semi_annual_installment')?Number(f.get('semi_annual_installment')):null,bedrooms:f.get('bedrooms')?Number(f.get('bedrooms')):null,bathrooms:f.get('bathrooms')?Number(f.get('bathrooms')):null,owner_name:f.get('owner_name'),owner_phone:f.get('owner_phone'),submitter_role:f.get('submitter_role'),utilities:f.getAll('utilities'),photo_paths:paths,status:'pending'};
+        const {error}=await db.from('submissions').insert(row);if(error)throw error;
+        modal.close();toast('Submission received · '+row.submission_code);
+      }catch(e){$('post-error').hidden=false;$('post-error').textContent=error(e);}finally{btn.disabled=false;}
+    };
+  }
+  const sections={
+    'Submissions':['submissions','submission_id',['title','category','neighborhood','status','admin_notes']],
+    'Properties':['properties','id',['public_id','title','category','submission_type','neighborhood','price','price_mode','area','area_unit','description','status','approval_status','is_active','payment_terms']],
+    'Owners & contacts':['owners_contacts','owner_id',['full_name','phone','email','cnic','contact_role','notes']],
+    'Housing societies':['housing_societies','society_id',['name','neighborhood','description','contact_person','contact_phone','verification_status','is_active']],
+    'Installment plans':['installment_plans','plan_id',['society_id','category','plot_size','unit','rate_per_unit','total_months','monthly_installment','semi_annual_installment','is_active','notes']],
+    'Property images':['property_images','image_id',['property_id','submission_id','object_path','image_url','is_cover','sort_order']],
+    'Property features':['property_features','feature_id',['property_id','feature_name','feature_value']],
+    'Commission settings':['commission_settings','commission_id',['transaction_type','payer_role','commission_type','commission_value','category','plot_size','is_enabled','effective_from','notes']],
+    'Deals & transactions':['deals_transactions','deal_id',['property_id','submission_id','owner_id','buyer_id','tenant_id','deal_type','deal_amount','commission_due','commission_paid','deal_status','notes']],
+    'Advertisements':['advertisements','ad_id',['advertiser_name','title','media_type','media_url','starts_at','ends_at','payment_status','status']],
+    'Admin users':['admin_users','user_id',['email','role','is_active']],
+    'Activity logs':['activity_logs','log_id',['action','entity_type','entity_id','created_at']],
+    'Verification records':['verification_records','verification_id',['property_id','submission_id','verification_type','status','notes','verified_at']],
+    'Website settings':['website_settings','setting_key',['setting_value']]
+  };
+  const bools=['is_active','is_enabled','is_cover'];
+  const nums=['price','area','rate_per_unit','total_months','monthly_installment','semi_annual_installment','sort_order','commission_value','deal_amount','commission_due','commission_paid'];
+  const enums={status:['pending','approved','rejected'],approval_status:['draft','approved','rejected'],submission_type:['Sale','Rent','Installment'],category:categories,price_mode:['Exact','Negotiable','Contact for Price'],verification_type:['phone','documents','physical_visit'],payment_status:['pending','paid','unpaid'],media_type:['image','video'],transaction_type:['Sale','Rent','Installment'],commission_type:['percentage','fixed']};
+  async function log(action,entity,id){
+    if(adminUser)await db.from('activity_logs').insert({actor_user_id:adminUser.id,action,entity_type:entity,entity_id:String(id||'')});
+  }
+  async function adminRoute(){
+    const {data:{session}}=await db.auth.getSession();
+    if(!session){adminUser=null;login();return;}
+    const {data,error:e}=await db.from('admin_users').select('user_id,email,role,is_active').eq('user_id',session.user.id).maybeSingle();
+    if(e||!data?.is_active||data.role!=='admin'){adminUser=null;login('This account has no active admin workspace access.');return;}
+    adminUser=session.user;await adminPage();
+  }
+  function login(err=''){
+    app.innerHTML=header(false)+`<main class="login"><div class="eyebrow">PlotMark workspace</div><h2 style="margin:7px 0">Admin sign in</h2>
+      <p class="subtle">Use your authorized PlotMark account.</p><form id="login-form">
+      ${field('Email','email','email','','required autocomplete="username"')}
+      ${field('Password','password','password','','required autocomplete="current-password"')}
+      <p id="login-error" class="notice error" ${err?'':'hidden'}>${esc(err)}</p><button class="primary">Sign in</button></form></main>`;
+    bindHeader();$('login-form').onsubmit=async e=>{
+      e.preventDefault();const f=new FormData(e.target);const b=e.target.querySelector('button');b.disabled=true;
+      const {error}=await db.auth.signInWithPassword({email:f.get('email'),password:f.get('password')});
+      if(error){$('login-error').hidden=false;$('login-error').textContent=error.message;b.disabled=false;}else await adminRoute();
+    };
+  }
+  async function adminPage(){
+    app.innerHTML=header(true)+`<div class="admin"><aside class="sidebar"><div class="eyebrow" style="color:#b8d3c5;padding:7px">Admin workspace</div>
+      ${['Overview',...Object.keys(sections)].map(s=>`<button data-section="${esc(s)}" class="${s===adminSection?'active':''}">${esc(s)}</button>`).join('')}</aside>
+      <main class="adminmain" id="admin-main"><p class="subtle">Loading workspace…</p></main></div>`;
+    bindHeader();document.querySelectorAll('[data-section]').forEach(b=>b.onclick=()=>{adminSection=b.dataset.section;adminPage();});
+    const current=adminSection;
+    try{
+      if(current==='Overview'){
+        const results=await Promise.all(['submissions','properties','advertisements'].map(t=>db.from(t).select('*',{count:'exact',head:true})));
+        if(results.some(r=>r.error))throw results.find(r=>r.error).error;
+        if(current!==adminSection)return;
+        $('admin-main').innerHTML=`<div class="eyebrow">Workspace overview</div><h2>Dashboard</h2><div class="stats">
+          ${results.map((r,i)=>`<div class="stat"><span class="subtle">${['Submissions','Properties','Advertisements'][i]}</span><strong>${r.count??0}</strong></div>`).join('')}</div>
+          <button class="primary" id="review-queue">Review submissions</button>`;
+        $('review-queue').onclick=()=>{adminSection='Submissions';adminPage();};return;
       }
+      const [table,key]=sections[current];
+      const {data,error:e}=await db.from(table).select('*').limit(500);
+      if(e)throw e;if(current!==adminSection)return;adminRows=data||[];renderAdminRecords(current);
+    }catch(e){if($('admin-main'))$('admin-main').innerHTML=`<h2>${esc(current)}</h2><p class="notice error">${esc(error(e))}</p>`;}
+  }
+  function renderAdminRecords(section){
+    const [table,key,fields]=sections[section];
+    const main=$('admin-main');
+    main.innerHTML=`<div class="eyebrow">Management</div><div class="sectionhead"><h2>${esc(section)}</h2>
+      ${!['Submissions','Activity logs','Admin users'].includes(section)?'<button class="primary" id="new-record">＋ Add record</button>':''}</div>
+      ${field('Search records','record-search','search','','id="record-search" placeholder="Search…"')}<div id="records"></div>`;
+    const draw=()=>{
+      const q=$('record-search').value.toLowerCase();const rows=adminRows.filter(r=>JSON.stringify(r).toLowerCase().includes(q));
+      $('records').innerHTML=rows.length?rows.map(r=>`<article class="record"><strong>${esc(r.title||r.name||r.full_name||r.advertiser_name||r.setting_key||r.action||r[key])}</strong>
+        <p class="subtle">${fields.slice(0,5).filter(k=>r[k]!=null).map(k=>esc(k.replaceAll('_',' '))+': '+esc(typeof r[k]==='object'?JSON.stringify(r[k]):r[k])).join(' · ')}</p>
+        <div class="formactions">${section==='Submissions'?'<button data-action="review">Review</button>':section==='Activity logs'?'':'<button data-action="edit">Edit</button>'}</div></article>`).join(''):'<p class="notice">No records found.</p>';
+      [...$('records').querySelectorAll('.record')].forEach((el,i)=>el.querySelector('button')?.addEventListener('click',()=>section==='Submissions'?review(rows[i]):editRecord(section,rows[i])));
+    };
+    $('record-search').oninput=draw;draw();if($('new-record'))$('new-record').onclick=()=>editRecord(section,null);
+  }
+  function editRecord(section,row){
+    const [table,key,fields]=sections[section];
+    const inputs=fields.map(k=>{
+      const value=row?.[k]??'';
+      if(bools.includes(k))return select(k.replaceAll('_',' '),k,['true','false'],String(value===''?true:value));
+      if(k==='setting_value'||k==='contact_role')return area(k.replaceAll('_',' '),k,value===''?'':JSON.stringify(value));
+      if(enums[k]&&!(k==='status'||k==='category'||k==='verification_status'))return select(k.replaceAll('_',' '),k,enums[k],value);
+      if(k==='status'&&section==='Advertisements')return select('Status',k,['scheduled','active','paused','completed'],value);
+      if(k==='status'&&section==='Verification records')return select('Status',k,['pending','verified','rejected'],value);
+      if(k==='verification_status')return select('Verification status',k,['unverified','documents_received','physically_verified'],value);
+      if(k==='category')return select('Category',k,categories,value);
+      if(k==='role')return select('Role',k,['admin'],value);
+      return field(k.replaceAll('_',' '),k,nums.includes(k)?'number':'text',value,nums.includes(k)?'step="any" min="0"':'');
+    }).join('');
+    const media=section==='Advertisements'||section==='Property images';
+    openModal((row?'Edit ':'Add ')+section,`<form id="record-form"><div class="formgrid">${!row&&key==='setting_key'?field('Setting key',key,'text','','required'):''}${inputs}
+      ${media?'<label class="field full"><span>Upload media</span><input name="media_file" type="file" accept="image/jpeg,image/png,image/webp,video/mp4"></label>':''}</div>
+      <p id="record-error" class="notice error" hidden></p><div class="formactions"><button class="primary">Save</button></div></form>`);
+    $('record-form').onsubmit=async e=>{
+      e.preventDefault();const f=new FormData(e.target),changes={};
+      try{
+        for(const [k,v] of f.entries()){
+          if(k==='media_file')continue;
+          if(bools.includes(k))changes[k]=v==='true';
+          else if(nums.includes(k))changes[k]=v===''?null:Number(v);
+          else if(k==='setting_value'||k==='contact_role')changes[k]=JSON.parse(v||'null');
+          else changes[k]=v===''?null:v;
+        }
+        const file=f.get('media_file');
+        if(file?.size){
+          if(!['image/jpeg','image/png','image/webp','video/mp4'].includes(file.type)||file.size>20*1024*1024)throw Error('Use a JPEG, PNG, WebP or MP4 file up to 20 MB.');
+          if(section==='Property images'&&file.type==='video/mp4')throw Error('Property images must be photos.');
+          const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','video/mp4':'mp4'}[file.type];
+          const path='media/'+crypto.randomUUID()+'.'+ext;
+          const uploaded=await db.storage.from(cfg.publicBucket).upload(path,file);if(uploaded.error)throw uploaded.error;
+          const url=db.storage.from(cfg.publicBucket).getPublicUrl(path).data.publicUrl;
+          if(section==='Advertisements'){changes.media_url=url;changes.media_type=file.type==='video/mp4'?'video':'image';}
+          else{changes.object_path=path;changes.image_url=url;}
+        }
+        const result=row?await db.from(table).update(changes).eq(key,row[key]):await db.from(table).insert(changes);
+        if(result.error)throw result.error;await log(row?'update':'create',table,row?.[key]||changes[key]);modal.close();toast('Record saved');await adminPage();
+      }catch(e){$('record-error').hidden=false;$('record-error').textContent=error(e);}
+    };
+  }
+  async function review(r){
+    openModal('Review submission',`<p class="eyebrow">${esc(r.submission_code)}</p><h3>${esc(r.title)}</h3>
+      <p class="subtle">${esc(displayType(r.submission_type))} · ${esc(r.category)} · ${esc(r.neighborhood)}</p>
+      <p class="notice">${esc(r.area_value)} ${esc(r.area_unit)} · ${esc(r.price_mode)} · Rs. ${money(r.asking_price)}</p>
+      <p>${esc(r.description)}</p><p class="notice">Private contact · ${esc(r.owner_name)} · ${esc(r.owner_phone)}<br>${esc(r.address)}</p>
+      <div id="review-images" class="row"></div><form id="review-form">${area('Admin notes','admin_notes',r.admin_notes)}
+      <p id="review-error" class="notice error" hidden></p><div class="formactions"><button class="primary" value="approve" ${r.status==='approved'?'disabled':''}>Approve & publish</button><button value="reject">Reject</button></div></form>`);
+    for(const path of (r.photo_paths||[]).slice(0,3)){
+      const {data}=await db.storage.from(cfg.pendingBucket).createSignedUrl(path,600);
+      if(data&&$('review-images')){const img=document.createElement('img');img.src=data.signedUrl;img.alt='Submission photo';img.style.cssText='width:110px;height:80px;object-fit:cover;border-radius:8px';$('review-images').append(img);}
     }
-    for(const [key,img] of tileCache)if(!keep.has(key)){img.remove();tileCache.delete(key);}
-    const meters=156543.03392*Math.cos(center.lat*Math.PI/180)/2**zoom;
-    const raw=meters*100, power=10**Math.floor(Math.log10(raw));
-    const dist=[5,2,1].map(v=>v*power).find(v=>v<=raw)||power/2;
-    $('scale').style.width=(dist/meters)+'px';$('scale').textContent=dist>=1000?(dist/1000)+' km':dist+' m';
-    renderShapes();
+    $('review-form').onsubmit=async e=>{
+      e.preventDefault();const action=e.submitter?.value,notes=new FormData(e.target).get('admin_notes');
+      e.target.querySelectorAll('button').forEach(b=>b.disabled=true);
+      try{
+        if(action==='approve')await publish(r);
+        const {error}=await db.from('submissions').update({status:action==='approve'?'approved':'rejected',admin_notes:notes,reviewed_at:new Date().toISOString()}).eq('submission_id',r.submission_id);
+        if(error)throw error;await log(action,'submissions',r.submission_id);modal.close();toast('Review saved');await adminPage();
+      }catch(e){$('review-error').hidden=false;$('review-error').textContent=error(e);$('review-form').querySelectorAll('button').forEach(b=>b.disabled=false);}
+    };
   }
-  const ns='http://www.w3.org/2000/svg';
-  function svg(tag,attrs) {
-    const el=document.createElementNS(ns,tag);
-    for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);
-    return el;
-  }
-  function renderShapes() {
-    overlay.replaceChildren();
-    function shape(points,kind,color,id) {
-      const pts=points.map(screen);
-      if(!pts.length)return;
-      const g=svg('g',{class:id?'saved':'','data-id':id||''});
-      if(kind==='polygon'&&pts.length>1){
-        g.append(svg(pts.length>=3?'polygon':'polyline',{
-          points:pts.map(p=>p.x+','+p.y).join(' '),fill:pts.length>=3?color+'33':'none',
-          stroke:color,'stroke-width':3,'stroke-linejoin':'round'
-        }));
-      }
-      for(const p of pts)g.append(svg('circle',{cx:p.x,cy:p.y,r:kind==='pin'?9:5,fill:color,stroke:'#fff','stroke-width':2}));
-      if(id)g.addEventListener('click',e=>{if(mode)return;e.stopPropagation();focusPlot(id,false);});
-      overlay.append(g);
+  async function publish(r){
+    const publicId='PM-'+r.submission_id.replaceAll('-','').slice(0,12).toUpperCase();
+    let {data:p,error:e}=await db.from('properties').select('id').eq('public_id',publicId).maybeSingle();if(e)throw e;
+    if(!p){
+      const row={public_id:publicId,title:r.title,address:r.neighborhood,city:'Shahdadpur',type:r.category,purpose:r.submission_type,
+        price:Number(r.asking_price||0),area:r.area_value,area_unit:r.area_unit,status:'Available',is_active:true,
+        submission_type:r.submission_type,category:r.category,neighborhood:r.neighborhood,description:r.description,
+        price_mode:r.price_mode,bedrooms:r.bedrooms,bathrooms:r.bathrooms,payment_terms:r.payment_terms,approval_status:'draft'};
+      const result=await db.from('properties').insert(row).select('id').single();if(result.error)throw result.error;p=result.data;
+      for(const u of r.utilities||[]){const {error}=await db.from('property_features').insert({property_id:p.id,feature_name:u,feature_value:'Available'});if(error)throw error;}
     }
-    for(const p of plots){
-      if(p.id===editing)continue;
-      const color=p.id===selected?'#b46a18':({Available:'#28745d',Reserved:'#b46a18',Sold:'#a24c40',Other:'#596b81'}[p.status]||'#28745d');
-      shape(p.points,p.kind,color,p.id);
+    for(const [i,path] of (r.photo_paths||[]).slice(0,3).entries()){
+      const dest=p.id+'/'+path.split('/').pop();
+      const download=await db.storage.from(cfg.pendingBucket).download(path);if(download.error)throw download.error;
+      const upload=await db.storage.from(cfg.publicBucket).upload(dest,download.data,{upsert:true});if(upload.error)throw upload.error;
+      const url=db.storage.from(cfg.publicBucket).getPublicUrl(dest).data.publicUrl;
+      const existing=await db.from('property_images').select('image_id').eq('property_id',p.id).eq('object_path',dest).maybeSingle();if(existing.error)throw existing.error;
+      if(!existing.data){const ins=await db.from('property_images').insert({property_id:p.id,submission_id:r.submission_id,object_path:dest,image_url:url,is_cover:i===0,sort_order:i});if(ins.error)throw ins.error;}
     }
-    if(draft.length)shape(draft,mode==='pin'?'pin':(editing&&plots.find(p=>p.id===editing)?.kind==='pin'?'pin':'polygon'),'#b46a18',null);
+    const result=await db.from('properties').update({approval_status:'approved',published_at:new Date().toISOString()}).eq('id',p.id);if(result.error)throw result.error;
   }
-  function setZoom(z,x=map.clientWidth/2,y=map.clientHeight/2) {
-    z=clamp(z,3,19);if(z===zoom)return;
-    const anchor=at(x,y);zoom=z;
-    const p=project(anchor);
-    center=unproject(p.x-x+map.clientWidth/2,p.y-y+map.clientHeight/2);
-    renderMap();
+  function info(page){
+    const text={
+      about:['About PlotMark','PlotMark helps buyers, renters and property owners explore the Shahdadpur property market. Listings are reviewed by the PlotMark team before publication.'],
+      contact:['Contact PlotMark','For property inquiries, use the WhatsApp button on a listing.'],
+      privacy:['Privacy','Private owner contact details and internal review information are intended for the PlotMark team. Property submissions are reviewed before publication.'],
+      terms:['Terms and conditions','Property information is supplied by submitters and should be independently verified before any transaction. Contact PlotMark for current availability and details.']
+    }[page];
+    app.innerHTML=header()+`<main class="container collection"><a href="#home">← Home</a><h1 class="section-title">${esc(text[0])}</h1><p class="subtle">${esc(text[1])}</p></main>`+footer();bindHeader();
   }
-  function setMode(m) {
-    mode=m;draft=[];editing=null;$('editor').hidden=true;
-    $('drawing').hidden=!m;
-    $('pin-mode').classList.toggle('active',m==='pin');
-    $('draw-mode').classList.toggle('active',m==='polygon');
-    map.classList.toggle('marking',!!m);
-    $('draw-help').textContent=m==='pin'?'Map par plot ki jagah tap karein.':'Boundary ke corners map par tap karein. Kam az kam 3 points chahiye.';
-    $('undo').hidden=m!=='polygon';$('finish').hidden=m!=='polygon';
-    renderShapes();updateDraw();
-  }
-  function updateDraw() {$('undo').disabled=!draft.length;$('finish').disabled=draft.length<3;}
-  function openEditor(id=null) {
-    const p=plots.find(p=>p.id===id);
-    editing=id;
-    if(p)draft=p.points.map(q=>({...q}));
-    $('drawing').hidden=true;map.classList.remove('marking');
-    $('editor-title').textContent=p?'Edit plot details':'New plot details';
-    $('plot-name').value=p?.name||'';$('locality').value=p?.locality||'';
-    $('status').value=p?.status||'Available';$('notes').value=p?.notes||'';
-    $('measure').textContent=measure(draft,p?.kind||mode);
-    $('editor').hidden=false;$('plot-name').focus();renderShapes();
-  }
-  function measure(points,kind) {
-    if(kind!=='polygon'||points.length<3)return 'Location: '+(points[0]?.lat.toFixed(6)||'')+', '+(points[0]?.lng.toFixed(6)||'');
-    const rad=Math.PI/180;let sum=0;
-    for(let i=0;i<points.length;i++){
-      const a=points[i],b=points[(i+1)%points.length];
-      sum+=(b.lng-a.lng)*rad*(2+Math.sin(a.lat*rad)+Math.sin(b.lat*rad));
+  async function route(){
+    const seq=++routeSeq;const hash=location.hash.slice(1)||'home';
+    if(modal.open)modal.close();
+    if(hash==='admin'){await adminRoute();return;}
+    if(['about','contact','privacy','terms'].includes(hash)){info(hash);return;}
+    if(hash==='sale')filter.type='For sale';else if(hash==='rent')filter.type='For rent';else if(hash==='installments')filter.type='Installments';else if(hash==='home')filter.type='All properties';
+    if(hash.startsWith('property/')){
+      try{await Promise.all([loadListings(),loadSettings()]);}catch{}
+      if(seq===routeSeq)detail(decodeURIComponent(hash.slice(9)));return;
     }
-    const area=Math.abs(sum)*6371008.8**2/2;
-    return 'Approx. '+Math.round(area).toLocaleString()+' m² · '+(area/40.4685642).toFixed(1)+' sq yd';
-  }
-  function persist() {
-    try {localStorage.setItem(storageKey,JSON.stringify(plots));return true;}
-    catch {message('Browser storage unavailable. Export a backup.');return false;}
-  }
-  function renderList() {
-    $('count').textContent=plots.length+' '+(plots.length===1?'plot':'plots');
-    const list=$('plot-list');list.replaceChildren();
-    if(!plots.length){const e=document.createElement('div');e.className='empty';e.textContent='Abhi koi plot save nahi hua.';list.append(e);return;}
-    for(const p of [...plots].reverse()){
-      const card=document.createElement('div');card.className='card'+(selected===p.id?' selected':'');
-      const head=document.createElement('div');head.className='card-top';
-      const name=document.createElement('strong');name.textContent=p.name;
-      const status=document.createElement('span');status.className='status '+p.status;status.textContent=p.status;
-      head.append(name,status);card.append(head);
-      const detail=document.createElement('p');detail.textContent=(p.locality||'Shahdadpur')+' · '+(p.kind==='pin'?'Pin':'Boundary');card.append(detail);
-      if(p.notes){const n=document.createElement('p');n.textContent=p.notes;card.append(n);}
-      const actions=document.createElement('div');actions.className='actions';
-      for(const [label,fn] of [['View',()=>focusPlot(p.id,true)],['Edit',()=>{focusPlot(p.id,true);setMode('');selected=p.id;openEditor(p.id);}],['Delete',()=>{
-        if(confirm('Delete '+p.name+'?')){plots=plots.filter(q=>q.id!==p.id);if(editing===p.id)setMode('');selected=null;persist();renderList();renderShapes();}
-      }]]){
-        const b=document.createElement('button');b.textContent=label;b.onclick=fn;actions.append(b);
-      }
-      card.append(actions);list.append(card);
+    renderHome();
+    try{await Promise.all([loadListings(),loadSettings(),loadSponsored().catch(()=>{})]);if(seq===routeSeq)renderHome();}
+    catch(e){
+      if(seq!==routeSeq)return;
+      try{
+        const snapshot=await fetch('./catalogue.json').then(r=>r.json());
+        listings=Array.isArray(snapshot)?snapshot:[];
+        renderHome();
+        $('results').insertAdjacentHTML('afterbegin','<div class="notice">Live catalogue is currently unavailable. Showing the last published catalogue.</div>');
+      }catch{$('results').innerHTML='<div class="notice error">Marketplace data could not be loaded. Please try again.</div>';}
     }
   }
-  function focusPlot(id,recenter) {
-    const p=plots.find(q=>q.id===id);if(!p)return;
-    selected=id;
-    if(recenter){
-      const avg=p.points.reduce((a,b)=>({lat:a.lat+b.lat/p.points.length,lng:a.lng+b.lng/p.points.length}),{lat:0,lng:0});
-      center=avg;zoom=17;
-    }
-    renderMap();renderList();
-  }
-  function valid(p) {
-    return p&&typeof p.id==='string'&&typeof p.name==='string'&&['pin','polygon'].includes(p.kind)
-      &&['Available','Reserved','Sold','Other'].includes(p.status)&&Array.isArray(p.points)
-      &&p.points.length>=(p.kind==='pin'?1:3)&&p.points.length<=500
-      &&p.points.every(q=>q&&Number.isFinite(q.lat)&&Number.isFinite(q.lng)&&Math.abs(q.lat)<=85&&Math.abs(q.lng)<=180);
-  }
-  try {const data=JSON.parse(localStorage.getItem(storageKey)||'[]');if(Array.isArray(data))plots=data.filter(valid);}catch{}
-  $('pin-mode').onclick=()=>setMode(mode==='pin'?'':'pin');
-  $('draw-mode').onclick=()=>setMode(mode==='polygon'?'':'polygon');
-  $('cancel').onclick=()=>setMode('');
-  $('undo').onclick=()=>{draft.pop();renderShapes();updateDraw();};
-  $('finish').onclick=()=>{if(draft.length>=3)openEditor();};
-  $('close-editor').onclick=()=>setMode('');
-  $('editor').onsubmit=e=>{
-    e.preventDefault();const name=$('plot-name').value.trim();if(!name||!draft.length)return;
-    const old=plots.find(p=>p.id===editing);
-    const p={id:editing||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9),
-      name,locality:$('locality').value.trim(),status:$('status').value,notes:$('notes').value.trim(),
-      kind:old?.kind||mode,points:draft.map(q=>({...q}))};
-    if(old)plots=plots.map(q=>q.id===editing?p:q);else plots.push(p);
-    selected=p.id;const ok=persist();setMode('');renderList();renderShapes();if(ok)message('Plot saved');
-  };
-  function position(e) {const r=map.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};}
-  map.addEventListener('pointerdown',e=>{
-    if(e.button!==0||drag)return;
-    const hit=e.target.closest('.saved');
-    if(hit&&!mode){focusPlot(hit.getAttribute('data-id'),false);return;}
-    const p=position(e);drag={id:e.pointerId,start:p,c:project(center),moved:false};
-    map.setPointerCapture(e.pointerId);
-  });
-  map.addEventListener('pointermove',e=>{
-    if(!drag||e.pointerId!==drag.id)return;
-    const p=position(e),dx=p.x-drag.start.x,dy=p.y-drag.start.y;
-    if(Math.hypot(dx,dy)>5)drag.moved=true;
-    if(drag.moved){map.classList.add('dragging');center=unproject(drag.c.x-dx,drag.c.y-dy);renderMap();}
-  });
-  map.addEventListener('pointerup',e=>{
-    if(!drag||e.pointerId!==drag.id)return;
-    const moved=drag.moved;drag=null;map.classList.remove('dragging');
-    if(!moved&&mode&&$('editor').hidden){
-      const p=position(e);
-      if(mode==='pin'){draft=[at(p.x,p.y)];openEditor();}
-      else if(draft.length<500){draft.push(at(p.x,p.y));renderShapes();updateDraw();}
-    }
-  });
-  map.addEventListener('pointercancel',()=>{drag=null;map.classList.remove('dragging');});
-  map.addEventListener('wheel',e=>{e.preventDefault();const p=position(e);setZoom(zoom+(e.deltaY<0?1:-1),p.x,p.y);},{passive:false});
-  map.addEventListener('keydown',e=>{
-    if(['+','=','-'].includes(e.key)){e.preventDefault();setZoom(zoom+(e.key==='-'?-1:1));}
-    const d={ArrowLeft:[-80,0],ArrowRight:[80,0],ArrowUp:[0,-80],ArrowDown:[0,80]}[e.key];
-    if(d){e.preventDefault();const c=project(center);center=unproject(c.x+d[0],c.y+d[1]);renderMap();}
-  });
-  $('zoom-in').onclick=()=>setZoom(zoom+1);$('zoom-out').onclick=()=>setZoom(zoom-1);
-  $('home').onclick=()=>{center={...home};zoom=15;renderMap();};
-  $('locate').onclick=()=>{
-    if(!navigator.geolocation){message('Location is unavailable');return;}
-    navigator.geolocation.getCurrentPosition(p=>{center={lat:p.coords.latitude,lng:p.coords.longitude};zoom=17;renderMap();message('Location found');},
-      ()=>message('Location permission denied or unavailable'),{timeout:12000});
-  };
-  $('export').onclick=()=>{
-    const blob=new Blob([JSON.stringify(plots,null,2)],{type:'application/json'});
-    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='shahdadpur-plots.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-  };
-  $('import').onchange=async e=>{
-    const file=e.target.files[0];if(!file)return;
-    try {
-      const data=JSON.parse(await file.text());
-      if(!Array.isArray(data)||!data.every(valid))throw Error();
-      const ids=new Set(plots.map(p=>p.id));
-      for(const p of data)if(!ids.has(p.id)){plots.push(p);ids.add(p.id);}
-      persist();renderList();renderShapes();message('Import complete');
-    }catch{message('Invalid plot backup file');}
-    e.target.value='';
-  };
-  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('install').hidden=false;});
-  $('install').onclick=async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;$('install').hidden=true;}};
-  if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
-  new ResizeObserver(renderMap).observe(map);
-  renderMap();renderList();
+  window.addEventListener('hashchange',route);
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+  route();
 })();
