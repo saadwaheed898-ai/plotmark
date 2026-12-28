@@ -176,7 +176,7 @@
     'Owners & contacts':['owners_contacts','owner_id',['full_name','phone','email','cnic','contact_role','notes']],
     'Property images':['property_images','image_id',['property_id','submission_id','object_path','image_url','is_cover','sort_order']],
     'Property features':['property_features','feature_id',['property_id','feature_name','feature_value']],
-    'Deals & transactions':['deals_transactions','deal_id',['property_id','submission_id','owner_id','buyer_id','tenant_id','deal_type','deal_amount','commission_due','commission_paid','deal_status','notes']],
+    'Deals & transactions':['deals_transactions','deal_id',['property_id','submission_id','owner_id','buyer_id','tenant_id','deal_type','commission_payer_role','deal_amount','commission_due','commission_paid','deal_status','notes']],
     'Advertisements':['advertisements','ad_id',['advertiser_name','title','media_type','media_url','starts_at','ends_at','payment_status','status']],
     'Admin users':['admin_users','user_id',['email','role','is_active']],
     'Activity logs':['activity_logs','log_id',['action','entity_type','entity_id','created_at']],
@@ -340,6 +340,7 @@
       if(k==='category')return select('Category',k,categories,value);
       if(k==='role')return select('Role',k,['admin'],value);
       if(k==='deal_type')return select('Deal type',k,['Sale','Rent'],value);
+      if(k==='commission_payer_role')return select('Commission payer',k,['Seller','Buyer','Landlord','Tenant'],value|| (row?.deal_type==='Rent'?'Landlord':'Seller'));
       if(section==='Advertisements'&&['starts_at','ends_at'].includes(k)){
         const d=value?new Date(value):null;
         const local=d&&!Number.isNaN(d.getTime())?new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16):'';
@@ -390,10 +391,16 @@
     if(section==='Deals & transactions'){
       const f=$('record-form'),calc=()=>{
         const type=f.elements.deal_type.value,amount=Number(f.elements.deal_amount.value)||0;
-        const cp=policy();const rate=type==='Sale'?(cp.seller_enabled?cp.seller:0):type==='Rent'?(cp.landlord_enabled?cp.landlord:0):0;
-        f.elements.commission_due.value=String(Math.round(amount*Number(rate)/100));
+        const cp=policy(),payer=f.elements.commission_payer_role.value;
+        const allowed=type==='Sale'?['Seller','Buyer']:['Landlord','Tenant'];
+        if(!allowed.includes(payer))f.elements.commission_payer_role.value=type==='Sale'?'Seller':'Landlord';
+        const selected=f.elements.commission_payer_role.value;
+        const key=({Seller:'seller',Buyer:'buyer',Landlord:'landlord',Tenant:'tenant'})[selected];
+        const rate=cp[key+'_enabled']?Number(cp[key])||0:0;
+        f.elements.commission_due.value=String(Math.round(amount*rate/100));
       };
-      f.elements.deal_type.onchange=calc;f.elements.deal_amount.oninput=calc;
+      f.elements.deal_type.onchange=()=>{const type=f.elements.deal_type.value;f.elements.commission_payer_role.value=type==='Sale'?'Seller':'Landlord';calc();};
+      f.elements.commission_payer_role.onchange=calc;f.elements.deal_amount.oninput=calc;
     }
   }
   async function review(r){
