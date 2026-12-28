@@ -3,7 +3,7 @@
   const cfg=window.PLOTMARK_CONFIG;
   const db=window.supabase?.createClient(cfg.url,cfg.key);
   const app=document.getElementById('app'), modal=document.getElementById('modal');
-  const publicUrl='https://velvety-bombolone-ec8046.netlify.app/';
+  const publicUrl='https://plotmark.pk/';
   const content=document.getElementById('modal-content');
   const $=id=>document.getElementById(id);
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -16,9 +16,9 @@
   let filter={type:'All properties',area:'',category:'',id:'',sort:'Recent'}, listings=[], settings={};
   let adminUser=null, adminSection='Overview', adminRows=[], routeSeq=0, toastTimer, sponsored=null;
   const types=['Property Sale','Property Rent'];
-  let categories=['Plot','House','Flat','Shop','Commercial Plaza','Office','Warehouse','Agricultural Land'];
+  let categories=['Plot','House','Shop','Office','Residential','Commercial'];
   let cityAreas=["Janipura","Ali Chok","Hala Chok","hardaspura","Jatiya town","azeem bhatti chok","syed mohala","Gulshan-E-iqbal","kabeer town","Sawai Road","Tando Adam Chowk","Shah Latif Colony","Abro Mohala","Maldasi Road","Insaf City","Society","Madarsa Road","Rajput Colony","Mughal Para","Hala Road","Eidgah Road","Muhajir Colony","Somer faqir","Nawabshah Road","Mai Sohni"];
-  const defaultPolicy={seller:1,buyer:0,landlord:0,tenant:0};
+  const defaultPolicy={seller:0.5,buyer:0,landlord:0.5,tenant:0};
   const dbType=t=>({'Property Sale':'Sale','Property Rent':'Rent'}[t]||t);
   const displayType=t=>({Sale:types[0],Rent:types[1]}[t]||t);
   function toast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,4000);}
@@ -42,7 +42,6 @@
     if(data){
       settings=Object.fromEntries(data.map(r=>[r.setting_key,r.setting_value]));
       if(Array.isArray(settings.city_areas))cityAreas=settings.city_areas;
-      if(Array.isArray(settings.property_types))categories=settings.property_types;
     }
   }
   function policy(){return {...defaultPolicy,...(settings.commission_policy||{})};}
@@ -88,7 +87,6 @@
       <form id="search" class="searchfields">${select('Area in Shahdadpur','area',['All areas',...Array.from(new Set([...cityAreas,...listings.map(p=>p.neighborhood).filter(Boolean)]))],filter.area||'All areas')}
       ${select('Property type','category',['All types',...categoriesFor()],filter.category||'All types')}
       ${field('Property ID','id','text',filter.id,'placeholder="e.g. PM-000001"')}<button class="primary">⌕ Search</button></form></section>
-      <div class="commission"><strong>Commission guide</strong><span>Seller ${esc(cp.seller)}%</span><span>Buyer ${esc(cp.buyer)}%</span><span>Landlord ${esc(cp.landlord)}%</span><span>Tenant ${esc(cp.tenant)}%</span></div>
       ${adBlock()}
       <section class="collection"><div class="sectionhead"><div><div class="eyebrow">Property collection</div><h2 class="section-title">${saved?'Saved properties':'Explore properties'}</h2><p class="subtle" id="result-count"></p></div>
       ${select('Sort by','sort',['Recent','Price low to high','Price high to low'],filter.sort)}</div><div id="results"></div></section></div>`+footer();
@@ -148,9 +146,9 @@
       ${field('Bathrooms','bathrooms','number','','min="0"')}
       <div class="full"><span class="eyebrow">Utilities</span><div class="row">${['Electricity','Gas','Water'].map(v=>`<label><input type="checkbox" name="utilities" value="${v}"> ${v}</label>`).join('')}</div></div>
       ${area('Description','description')}
-      ${field('Owner / society contact name','owner_name','text','','required')}
+      ${field('Owner / landlord contact name','owner_name','text','','required')}
       ${field('Private phone','owner_phone','tel','','required')}
-      ${select('Submitter role','submitter_role',['owner','agent','landlord','society'])}
+      ${select('Submitter role','submitter_role',['owner','agent','landlord'])}
       <label class="field"><span>Photos (up to 3)</span><input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
       </div><p id="post-error" hidden class="notice error"></p><div class="formactions"><button class="primary">Submit for review</button></div></form>`);
     const form=$('post-form');
@@ -163,10 +161,10 @@
         if(files.length>3)throw Error('Please select at most 3 photos.');
         for(const file of files){
           if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024)throw Error('Use JPEG, PNG or WebP photos up to 5 MB each.');
-          const path=id+'/'+crypto.randomUUID()+'.'+({ 'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[file.type]);
+          const path='pending/'+id+'/'+crypto.randomUUID()+'.'+({ 'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[file.type]);
           const {error}=await db.storage.from(cfg.pendingBucket).upload(path,file);if(error)throw error;paths.push(path);
         }
-        const row={submission_id:id,submission_code:'SUB-'+id.slice(0,8).toUpperCase(),submission_type:dbType(f.get('submission_type')),category:f.get('category'),title:f.get('title').trim(),city:'Shahdadpur',neighborhood:f.get('neighborhood').trim(),address:f.get('address'),area_value:Number(f.get('area')),area_unit:f.get('area_unit'),asking_price:f.get('asking_price')?Number(f.get('asking_price')):null,price_mode:f.get('price_mode'),description:f.get('description'),society_name:'',bedrooms:f.get('bedrooms')?Number(f.get('bedrooms')):null,bathrooms:f.get('bathrooms')?Number(f.get('bathrooms')):null,owner_name:f.get('owner_name'),owner_phone:f.get('owner_phone'),submitter_role:f.get('submitter_role'),utilities:f.getAll('utilities'),photo_paths:paths,status:'pending'};
+        const row={submission_id:id,submission_code:'SUB-'+id.slice(0,8).toUpperCase(),submission_type:dbType(f.get('submission_type')),category:f.get('category'),title:f.get('title').trim(),city:'Shahdadpur',neighborhood:f.get('neighborhood').trim(),address:f.get('address'),area_value:Number(f.get('area')),area_unit:f.get('area_unit'),asking_price:f.get('asking_price')?Number(f.get('asking_price')):null,price_mode:f.get('price_mode'),description:f.get('description'),bedrooms:f.get('bedrooms')?Number(f.get('bedrooms')):null,bathrooms:f.get('bathrooms')?Number(f.get('bathrooms')):null,owner_name:f.get('owner_name'),owner_phone:f.get('owner_phone'),submitter_role:f.get('submitter_role'),utilities:f.getAll('utilities'),photo_paths:paths,status:'pending'};
         const {error}=await db.from('submissions').insert(row);if(error)throw error;
         modal.close();toast('Submission received · '+row.submission_code);
       }catch(e){$('post-error').hidden=false;$('post-error').textContent=error(e);}finally{btn.disabled=false;}
@@ -196,10 +194,11 @@
     const {data:{session}}=await db.auth.getSession();
     if(!session){adminUser=null;login();return;}
     const {data,error:e}=await db.from('admin_users').select('user_id,email,role,is_active').eq('user_id',session.user.id).maybeSingle();
-    if(e||!data?.is_active||data.role!=='admin'){adminUser=null;login('This account has no active admin workspace access.');return;}
+    if(e||!data?.is_active||data.role!=='admin'){await db.auth.signOut();adminUser=null;login('This account has no active admin workspace access.');return;}
     adminUser=session.user;await adminPage();
   }
   function login(err=''){
+    if(window.PLOTMARK_ADMIN_PAGE)history.replaceState(null,'','/login');
     app.innerHTML=header(false)+`<main class="login"><div class="eyebrow">PlotMark workspace</div><h2 style="margin:7px 0">Admin sign in</h2>
       <p class="subtle">Use your authorized PlotMark account.</p><form id="login-form">
       ${field('Email','email','email','','required autocomplete="username"')}
@@ -212,6 +211,7 @@
     };
   }
   async function adminPage(){
+    if(window.PLOTMARK_ADMIN_PAGE)history.replaceState(null,'','/dashboard');
     app.innerHTML=header(true)+`<div class="admin"><aside class="sidebar"><div class="eyebrow" style="color:#b8d3c5;padding:7px">Admin workspace</div>
       ${['Overview','Business settings',...Object.keys(sections)].map(s=>`<button data-section="${esc(s)}" class="${s===adminSection?'active':''}">${esc(s)}</button>`).join('')}</aside>
       <main class="adminmain" id="admin-main"><p class="subtle">Loading workspace…</p></main></div>`;
@@ -238,21 +238,20 @@
   function businessSettings(){
     const cp=policy(),main=$('admin-main');
     main.innerHTML=`<div class="eyebrow">Marketplace configuration</div><h2>Business settings</h2>
-      <p class="subtle">Manage commissions, Shahdadpur areas and property types.</p>
+      <p class="subtle">Manage commissions and Shahdadpur areas.</p>
       <form id="business-form"><div class="formgrid" style="margin-top:15px">
       ${field('Seller commission (%)','seller','number',cp.seller,'required min="0" max="100" step="0.01"')}
       ${field('Buyer commission (%)','buyer','number',cp.buyer,'required min="0" max="100" step="0.01"')}
       ${field('Landlord commission (%)','landlord','number',cp.landlord,'required min="0" max="100" step="0.01"')}
       ${field('Tenant commission (%)','tenant','number',cp.tenant,'required min="0" max="100" step="0.01"')}
-      ${area('Shahdadpur areas — one per line','areas',cityAreas.join('\n'))}
-      ${area('Property types — one per line','types',categories.join('\n'))}</div>
+      ${area('Shahdadpur areas — one per line','areas',cityAreas.join('\\n'))}</div>
       <p id="business-error" class="notice error" hidden></p><div class="formactions"><button class="primary">Save settings</button></div></form>`;
     $('business-form').onsubmit=async e=>{
       e.preventDefault();const form=e.target,button=form.querySelector('button'),f=new FormData(form);button.disabled=true;
       try{
         const next=Object.fromEntries(['seller','buyer','landlord','tenant'].map(k=>[k,Number(f.get(k))]));
-        const lines=k=>[...new Set(String(f.get(k)).split(/\r?\n/).map(v=>v.trim()).filter(Boolean))];
-        const areas=lines('areas'),types=lines('types');if(!areas.length||!types.length)throw Error('Add at least one area and property type.');
+        const lines=k=>[...new Set(String(f.get(k)).split(/\\r?\\n/).map(v=>v.trim()).filter(Boolean))];
+        const areas=lines('areas');if(!areas.length)throw Error('Add at least one area.');
         for(const [transaction,payer,key] of [['Sale','Seller','seller'],['Sale','Buyer','buyer'],['Rent','Landlord','landlord'],['Rent','Tenant','tenant']]){
           const result=await db.from('commission_settings').update({commission_type:'percentage',commission_value:next[key],is_enabled:next[key]>0})
             .eq('transaction_type',transaction).eq('payer_role',payer).select('commission_id').single();
@@ -260,11 +259,10 @@
         }
         const result=await db.from('website_settings').upsert([
           {setting_key:'commission_policy',setting_value:next},
-          {setting_key:'city_areas',setting_value:areas},
-          {setting_key:'property_types',setting_value:types}
+          {setting_key:'city_areas',setting_value:areas}
         ],{onConflict:'setting_key'}).select('setting_key');
-        if(result.error||result.data?.length!==3)throw result.error||Error('Settings could not be saved.');
-        settings.commission_policy=next;settings.city_areas=cityAreas=areas;settings.property_types=categories=types;
+        if(result.error||result.data?.length!==2)throw result.error||Error('Settings could not be saved.');
+        settings.commission_policy=next;settings.city_areas=cityAreas=areas;
         await log('update','business_settings','commission_policy');toast('Business settings saved');
       }catch(err){$('business-error').hidden=false;$('business-error').textContent=error(err);}
       finally{button.disabled=false;}
@@ -377,14 +375,21 @@
   }
   async function publish(r){
     const publicId='PM-'+r.submission_id.replaceAll('-','').slice(0,12).toUpperCase();
-    let {data:p,error:e}=await db.from('properties').select('id').eq('public_id',publicId).maybeSingle();if(e)throw e;
+    let {data:p,error:e}=await db.from('properties').select('id,owner_contact_id').eq('public_id',publicId).maybeSingle();if(e)throw e;
     if(!p){
       const row={public_id:publicId,title:r.title,address:r.neighborhood,city:'Shahdadpur',type:r.category,purpose:r.submission_type,
         price:Number(r.asking_price||0),area:r.area_value,area_unit:r.area_unit,status:'Available',is_active:true,
         submission_type:r.submission_type,category:r.category,neighborhood:r.neighborhood,description:r.description,
         price_mode:r.price_mode,bedrooms:r.bedrooms,bathrooms:r.bathrooms,approval_status:'draft'};
-      const result=await db.from('properties').insert(row).select('id').single();if(result.error)throw result.error;p=result.data;
+      const result=await db.from('properties').insert(row).select('id,owner_contact_id').single();if(result.error)throw result.error;p=result.data;
       for(const u of r.utilities||[]){const {error}=await db.from('property_features').insert({property_id:p.id,feature_name:u,feature_value:'Available'});if(error)throw error;}
+    }
+    if(!p.owner_contact_id){
+      const owner=await db.from('owners_contacts').insert({full_name:r.owner_name,phone:r.owner_phone,contact_role:['owner']}).select('owner_id').single();
+      if(owner.error)throw owner.error;
+      const linked=await db.from('properties').update({owner_contact_id:owner.data.owner_id}).eq('id',p.id);
+      if(linked.error)throw linked.error;
+      p.owner_contact_id=owner.data.owner_id;
     }
     for(const [i,path] of (r.photo_paths||[]).slice(0,3).entries()){
       const dest=p.id+'/'+path.split('/').pop();
@@ -409,8 +414,8 @@
     const seq=++routeSeq;const hash=location.hash.slice(1)||'home';
     if(modal.open)modal.close();
     if(window.PLOTMARK_ADMIN_PAGE){await adminRoute();return;}
-    if(hash==='admin'&&location.pathname.replace(/\/$/,'')!=='/admin-panel'){location.replace('/admin-panel/');return;}
-    if(location.pathname.replace(/\/$/,'')==='/admin-panel'){await adminRoute();return;}
+    if(hash==='admin'){location.replace('https://admin.plotmark.pk/login');return;}
+    if(location.pathname.replace(/\/$/,'')==='/admin-panel'){location.replace('https://admin.plotmark.pk/login');return;}
     if(['about','contact','privacy','terms'].includes(hash)){info(hash);return;}
     if(hash==='sale')filter.type='For sale';else if(hash==='rent')filter.type='For rent';else if(hash==='home'||hash==='sell')filter.type='All properties';
     if(hash.startsWith('property/')){
