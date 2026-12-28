@@ -1,27 +1,65 @@
 # PlotMark Properties
 
-Shahdadpur property marketplace and installable PWA.
+A Shahdadpur-first property marketplace and installable public PWA.
 
-## Pages
+## Product scope
 
-- Home, sale, rent and saved listings
-- Property details and WhatsApp inquiries
-- Property submission with up to three photos
-- Plot marking map at /map/
-- Admin workspace at /#admin
+- Property Sale and Property Rent only.
+- Categories: Plot (Sale only), House, Shop, Office, Residential and Commercial.
+- Public property submissions are reviewed by an authorized admin before publication.
+- Owner and submitter contact details remain private; public inquiries use the configured PlotMark WhatsApp number.
+- Up to three listing photos; private pending uploads are reviewed before publication.
+- One scheduled/active sponsored placement at a time.
+- No Housing Society or Installment workflows are part of the launch product.
 
-The admin workspace includes submissions, properties, contacts, images, features, transactions, advertisements, admin users, logs, verification and website settings. Business settings control commission percentages, city areas and property types. An existing authorized Supabase admin account is required.
+## Separate public and admin deployments
 
-Homepage advertisements can be images or videos. Set their start and end dates and activate one advertisement at a time. Videos use playback controls.
+Both deployments use this repository and the same Supabase project, but they are published as two separate Netlify sites:
 
-## Run
+### Public site
+- Build command: leave blank.
+- Publish directory: `.`
+- Custom domain: `plotmark.pk` (after DNS is configured).
 
-Serve this directory with a local HTTP server. Netlify can publish the directory directly.
+### Admin site
+- Build command: `node build-admin.cjs`
+- Publish directory: `admin-dist`
+- Custom domain: `admin.plotmark.pk` (after DNS is configured).
+- The build script creates SPA fallback routing so `/login` and `/dashboard` reload correctly.
 
-    python -m http.server 8000
+The admin interface is not linked from the public navigation. It uses Supabase email/password authentication and checks the signed-in user's active `admin_users` record. Creating an Auth user alone does not grant admin access.
 
-The app uses the existing PLOT MARK Supabase project. Its live database must permit the intended app operations. The fallback catalogue is a published snapshot and does not update automatically. The current snapshot contains no approved properties.
+## Configure the first admin
 
-## Assets
+1. Create/invite the intended administrator in Supabase Auth.
+2. Add that Auth user's UUID and email to `public.admin_users`, with `role='admin'` and `is_active=true`.
+3. Use `https://admin.plotmark.pk/login`.
 
-The hero photograph is from Unsplash, image identifier photo-1600596542815-ffad4c1539a9. The bundled Supabase JavaScript library is distributed under the MIT license.
+Never put a Supabase service-role key, database password, or private token in this repository. The browser uses only the Supabase publishable key in `config.js`; RLS must remain enabled.
+
+## Admin controls
+
+- Independent commission enable/disable and percentage for Seller, Buyer, Landlord and Tenant.
+- Website & Contact settings for WhatsApp, phone, email and the install-prompt switch.
+- Submission review, property management, owners/contacts, photos, verification, deals, advertisements and activity logs.
+
+## Local preview
+
+Serve the public directory with an HTTPS host or local server:
+
+```sh
+python -m http.server 8000
+```
+
+The install experience and service worker require HTTPS (localhost is accepted for development). The browser-native install prompt is not available in every browser; iOS uses Add to Home Screen instructions.
+
+## Important launch checks
+
+- Configure the public and admin Netlify sites and their custom domains.
+- Configure Supabase Auth redirect URLs for the admin domain.
+- Create the first active admin user.
+- Set WhatsApp and business contact details from Admin → Website & Contact.
+- Test public submissions, image uploads, admin review, publication, commission controls and contact links before public launch.
+- Security advisories for unrelated legacy tables still need review; do not treat the project as fully security-cleared until that review is complete.
+
+The bundled Supabase JavaScript client is distributed under the MIT license. The hero photograph is credited in the original asset source.
