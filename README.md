@@ -14,15 +14,15 @@ A Shahdadpur-first property marketplace and installable public PWA.
 
 ## Separate public and admin deployments
 
-Both deployments use this repository and the same Supabase project, but they are published as two separate Netlify sites:
+Both deployments use this repository and the same Supabase project, but they are published as two separate Cloudflare Pages sites:
 
 ### Public site
-- Build command: leave blank.
+- Build command: leave blank.\n- Project name: `plotmark-shahdadpur`.
 - Publish directory: `.`
 - Custom domain: `plotmark.pk` (after DNS is configured).
 
 ### Admin site
-- Build command: `node build-admin.cjs`
+- Build command: `node build-admin.cjs`\n- Project name: `plotmark-admin`
 - Publish directory: `admin-dist`
 - Custom domain: `admin.plotmark.pk` (after DNS is configured).
 - The build script creates SPA fallback routing so `/login` and `/dashboard` reload correctly.
@@ -55,7 +55,7 @@ The install experience and service worker require HTTPS (localhost is accepted f
 
 ## Important launch checks
 
-- Configure the public and admin Netlify sites and their custom domains.
+- Create two Cloudflare Pages projects from this repository: public root publish directory `.` with no build command; admin build command `node build-admin.cjs` and output directory `admin-dist`. Free URLs: `plotmark-shahdadpur.pages.dev` and `plotmark-admin.pages.dev`.
 - Configure Supabase Auth redirect URLs for the admin domain.
 - Create the first active admin user.
 - Set WhatsApp and business contact details from Admin → Website & Contact.
