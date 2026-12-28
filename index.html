@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#173e35">
+  <meta name="description" content="Mark and organize plots on the Shahdadpur map.">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="stylesheet" href="./style.css">
+  <title>Shahdadpur Plot Map</title>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M20 3a12 12 0 0 0-12 12c0 9 12 21 12 21s12-12 12-21A12 12 0 0 0 20 3Z" fill="none" stroke="currentColor" stroke-width="3"/><path d="m13 15 7-5 7 5-7 5Z" fill="currentColor"/></svg></div><div><h1>Shahdadpur Plot Map</h1><p>Land workspace · Sindh</p></div></div>
+    <button id="install" hidden>Install app</button>
+  </header>
+  <main>
+    <section class="map-wrap" aria-label="Plot map">
+      <div id="map" tabindex="0" aria-label="Interactive map. Use arrow keys to pan and plus or minus to zoom.">
+        <div id="tiles"></div><svg id="overlay" aria-hidden="true"></svg>
+      </div>
+      <div class="map-title"><span class="dot"></span> Shahdadpur <small>City map</small></div>
+      <div class="map-controls">
+        <button id="zoom-in" aria-label="Zoom in">+</button>
+        <button id="zoom-out" aria-label="Zoom out">−</button>
+        <button id="home" title="Return to Shahdadpur" aria-label="Return to Shahdadpur">⌂</button>
+        <button id="locate" title="My location" aria-label="My location">◎</button>
+      </div>
+      <div id="scale"></div>
+      <div class="attribution">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors</div>
+      <div id="map-message" role="status" hidden></div>
+    </section>
+    <aside>
+      <div class="section-head"><div><div class="eyebrow">WORKSPACE</div><h2>Plot marking</h2></div><span class="badge" id="count">0 plots</span></div>
+      <p class="intro">Map par jagah select karein aur plot ki details save karein.</p>
+      <div class="tools">
+        <button id="pin-mode"><b>⌖</b> Mark pin</button>
+        <button id="draw-mode"><b>◇</b> Draw boundary</button>
+      </div>
+      <div id="drawing" class="drawing" hidden>
+        <p id="draw-help"></p>
+        <div class="actions"><button id="undo">Undo</button><button id="finish" class="primary">Finish</button><button id="cancel">Cancel</button></div>
+      </div>
+      <form id="editor" hidden>
+        <h3 id="editor-title">Plot details</h3>
+        <label>Plot name / number<input id="plot-name" required maxlength="100" placeholder="e.g. Plot 12"></label>
+        <label>Area / locality<input id="locality" maxlength="120" placeholder="Mohalla or road"></label>
+        <label>Status<select id="status"><option>Available</option><option>Reserved</option><option>Sold</option><option>Other</option></select></label>
+        <label>Notes<textarea id="notes" rows="2" maxlength="2000" placeholder="Measurements or reference"></textarea></label>
+        <div id="measure"></div>
+        <div class="actions"><button class="primary" type="submit">Save plot</button><button id="close-editor" type="button">Cancel</button></div>
+      </form>
+      <div class="list-head"><h3>Saved plots</h3><button id="export">Export</button><label class="import">Import<input id="import" type="file" accept=".json,application/json" hidden></label></div>
+      <div id="plot-list"></div>
+      <p class="foot">Plots is device ke browser mein save hote hain. Backup ke liye Export use karein. Map boundaries and measurements are approximate.</p>
+    </aside>
+  </main>
+  <script src="./app.js"></script>
+</body>
+</html>
