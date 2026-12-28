@@ -23,8 +23,8 @@
   function toast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,4000);}
   function error(e){return e?.message||String(e||'Please try again.');}
   function header(admin=false){
-    return `<header class="header"><nav class="nav"><a class="brand" href="#home">${logo}<span><strong>Plot <span style="color:#287e6c">Mark</span></strong><small>Shahdadpur property marketplace</small></span></a>
-      <div class="navlinks">${admin?'<a href="#home">Website</a>':`<a href="#sale">Buy</a><a href="#sell">Sell</a><a href="#rent">Rent</a><a href="#saved">Saved</a><a class="optional" href="./map/">Map</a>`}</div>
+    return `<header class="header"><nav class="nav"><a class="brand" href="/">${logo}<span><strong>Plot <span style="color:#287e6c">Mark</span></strong><small>Shahdadpur property marketplace</small></span></a>
+      <div class="navlinks">${admin?'<a href="/">Website</a>':`<a href="#sale">Buy</a><a href="#sell">Sell</a><a href="#rent">Rent</a><a href="#saved">Saved</a><a class="optional" href="/map/">Map</a>`}</div>
       ${admin?'<button id="signout">Sign out</button>':'<button class="primary" id="post">＋ Post property</button>'}</nav></header>`;
   }
   function footer(){return `<footer class="footer"><div class="container row"><span>© PlotMark · Shahdadpur</span><div><a href="#about">About</a><a href="#contact">Contact</a><a href="#privacy">Privacy</a><a href="#terms">Terms</a></div></div></footer>`;}
@@ -406,7 +406,8 @@
   async function route(){
     const seq=++routeSeq;const hash=location.hash.slice(1)||'home';
     if(modal.open)modal.close();
-    if(hash==='admin'){await adminRoute();return;}
+    if(hash==='admin'&&location.pathname!=='/admin-panel'){location.replace('/admin-panel');return;}
+    if(location.pathname.replace(/\/$/,'')==='/admin-panel'){await adminRoute();return;}
     if(['about','contact','privacy','terms'].includes(hash)){info(hash);return;}
     if(hash==='sale')filter.type='For sale';else if(hash==='rent')filter.type='For rent';else if(hash==='home'||hash==='sell')filter.type='All properties';
     if(hash.startsWith('property/')){
@@ -430,3 +431,4 @@
   if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
   route();
 })();
+
