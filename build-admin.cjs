@@ -4,7 +4,7 @@ const root=__dirname;
 const out=path.join(root,'admin-dist');
 fs.rmSync(out,{recursive:true,force:true});
 fs.mkdirSync(out,{recursive:true});
-for(const file of ['app.js','style.css','supabase.js','config.js','icon-192.png','icon-512.png','manifest.webmanifest']){
+for(const file of ['app.js','style.css','supabase.js','config.js','icon-192.png','icon-512.png','manifest.webmanifest','plotmark-symbol.svg','plotmark-logo.svg']){
   fs.copyFileSync(path.join(root,file),path.join(out,file));
 }
 const html=fs.readFileSync(path.join(root,'admin-panel','index.html'),'utf8')
