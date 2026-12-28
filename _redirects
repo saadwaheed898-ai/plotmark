@@ -1,1 +1,1 @@
-# Public site routes only. The admin workspace is deployed as a separate Netlify site.
+/admin-panel/* https://plotmark-admin.pages.dev/login 302
