@@ -14,7 +14,7 @@
   const money=n=>new Intl.NumberFormat('en-PK',{maximumFractionDigits:0}).format(Number(n)||0);
   const logo=`<span class="mark"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 15 16 4l12 11v13H4Z"/><path d="M12 28V17h8v11"/></svg></span>`;
   let filter={type:'All properties',area:'',category:'',id:'',sort:'Recent'}, listings=[], settings={};
-  let adminUser=null, adminSection='Overview', adminRows=[], routeSeq=0, toastTimer, sponsored=null;
+  let adminUser=null, adminSection='Overview', adminRows=[], routeSeq=0, toastTimer, sponsored=null, deferredInstallPrompt=null, installPromptShown=false;
   const types=['Property Sale','Property Rent'];
   let categories=['Plot','House','Shop','Office','Residential','Commercial'];
   let cityAreas=["Janipura","Ali Chok","Hala Chok","hardaspura","Jatiya town","azeem bhatti chok","syed mohala","Gulshan-E-iqbal","kabeer town","Sawai Road","Tando Adam Chowk","Shah Latif Colony","Abro Mohala","Maldasi Road","Insaf City","Society","Madarsa Road","Rajput Colony","Mughal Para","Hala Road","Eidgah Road","Muhajir Colony","Somer faqir","Nawabshah Road","Mai Sohni"];
@@ -29,7 +29,7 @@
       <div class="navlinks">${admin||window.PLOTMARK_ADMIN_PAGE?`<a href="${home}">Website</a>`:`<a href="#sale">Buy</a><a href="#sell">Sell</a><a href="#rent">Rent</a><a href="#saved">Saved</a><a class="optional" href="/map/">Map</a>`}</div>
       ${admin?'<button id="signout">Sign out</button>':window.PLOTMARK_ADMIN_PAGE?'':'<button class="primary" id="post">＋ Post property</button>'}</nav></header>`;
   }
-  function footer(){return `<footer class="footer"><div class="container row"><span>© PlotMark · Shahdadpur</span><div><a href="#about">About</a><a href="#contact">Contact</a><a href="#privacy">Privacy</a><a href="#terms">Terms</a></div></div></footer>`;}
+  function footer(){const phone=String(settings.contact_phone||'').trim(),email=String(settings.contact_email||'').trim();return `<footer class="footer"><div class="container row"><span>© PlotMark · Shahdadpur</span><div>${phone?`<a href="tel:${esc(phone)}">${esc(phone)}</a>`:''}${email?`<a href="mailto:${esc(email)}">${esc(email)}</a>`:''}<a href="#about">About</a><a href="#contact">Contact</a><a href="#privacy">Privacy</a><a href="#terms">Terms</a></div></div></footer>`;}
   function bindHeader(){if($('post'))$('post').onclick=postForm;if($('signout'))$('signout').onclick=async()=>{await db.auth.signOut();adminUser=null;route();};}
   function openModal(title,html){
     content.innerHTML=`<div class="modalhead"><h2>${esc(title)}</h2><button id="close-modal" aria-label="Close">✕</button></div>${html}`;
@@ -44,7 +44,7 @@
       if(Array.isArray(settings.city_areas))cityAreas=settings.city_areas;
     }
   }
-  function policy(){return {...defaultPolicy,...(settings.commission_policy||{})};}
+  function policy(){return {...defaultPolicy,seller_enabled:true,buyer_enabled:false,landlord_enabled:true,tenant_enabled:false,...(settings.commission_policy||{})};}
   async function loadSponsored(){
     const now=new Date().toISOString();
     const {data}=await db.from('advertisements').select('title,media_type,media_url,starts_at,ends_at')
@@ -213,12 +213,13 @@
   async function adminPage(){
     if(window.PLOTMARK_ADMIN_PAGE)history.replaceState(null,'','/dashboard');
     app.innerHTML=header(true)+`<div class="admin"><aside class="sidebar"><div class="eyebrow" style="color:#b8d3c5;padding:7px">Admin workspace</div>
-      ${['Overview','Business settings',...Object.keys(sections)].map(s=>`<button data-section="${esc(s)}" class="${s===adminSection?'active':''}">${esc(s)}</button>`).join('')}</aside>
+      ${['Overview','Business settings','Website & Contact',...Object.keys(sections)].map(s=>`<button data-section="${esc(s)}" class="${s===adminSection?'active':''}">${esc(s)}</button>`).join('')}</aside>
       <main class="adminmain" id="admin-main"><p class="subtle">Loading workspace…</p></main></div>`;
     bindHeader();document.querySelectorAll('[data-section]').forEach(b=>b.onclick=()=>{adminSection=b.dataset.section;adminPage();});
     const current=adminSection;
     try{
       if(current==='Business settings'){businessSettings();return;}
+      if(current==='Website & Contact'){websiteContactSettings();return;}
       if(current==='Overview'){
         const results=await Promise.all(['submissions','properties','advertisements'].map(t=>db.from(t).select('*',{count:'exact',head:true})));
         if(results.some(r=>r.error))throw results.find(r=>r.error).error;
@@ -238,33 +239,72 @@
   function businessSettings(){
     const cp=policy(),main=$('admin-main');
     main.innerHTML=`<div class="eyebrow">Marketplace configuration</div><h2>Business settings</h2>
-      <p class="subtle">Manage commissions and Shahdadpur areas.</p>
+      <p class="subtle">Set each commission independently. Switch it off to charge nobody in that payer category.</p>
       <form id="business-form"><div class="formgrid" style="margin-top:15px">
-      ${field('Seller commission (%)','seller','number',cp.seller,'required min="0" max="100" step="0.01"')}
-      ${field('Buyer commission (%)','buyer','number',cp.buyer,'required min="0" max="100" step="0.01"')}
-      ${field('Landlord commission (%)','landlord','number',cp.landlord,'required min="0" max="100" step="0.01"')}
-      ${field('Tenant commission (%)','tenant','number',cp.tenant,'required min="0" max="100" step="0.01"')}
+      ${select('Seller commission','seller_enabled',['On','Off'],cp.seller_enabled?'On':'Off')}
+      ${field('Seller rate (%)','seller','number',cp.seller,'required min="0" max="100" step="0.01"')}
+      ${select('Buyer commission','buyer_enabled',['On','Off'],cp.buyer_enabled?'On':'Off')}
+      ${field('Buyer rate (%)','buyer','number',cp.buyer,'required min="0" max="100" step="0.01"')}
+      ${select('Landlord commission','landlord_enabled',['On','Off'],cp.landlord_enabled?'On':'Off')}
+      ${field('Landlord rate (%)','landlord','number',cp.landlord,'required min="0" max="100" step="0.01"')}
+      ${select('Tenant commission','tenant_enabled',['On','Off'],cp.tenant_enabled?'On':'Off')}
+      ${field('Tenant rate (%)','tenant','number',cp.tenant,'required min="0" max="100" step="0.01"')}
       ${area('Shahdadpur areas — one per line','areas',cityAreas.join('\\n'))}</div>
       <p id="business-error" class="notice error" hidden></p><div class="formactions"><button class="primary">Save settings</button></div></form>`;
     $('business-form').onsubmit=async e=>{
       e.preventDefault();const form=e.target,button=form.querySelector('button'),f=new FormData(form);button.disabled=true;
       try{
         const next=Object.fromEntries(['seller','buyer','landlord','tenant'].map(k=>[k,Number(f.get(k))]));
+        const enabled=Object.fromEntries(['seller','buyer','landlord','tenant'].map(k=>[k+'_enabled',f.get(k+'_enabled')==='On']));
         const lines=k=>[...new Set(String(f.get(k)).split(/\\r?\\n/).map(v=>v.trim()).filter(Boolean))];
         const areas=lines('areas');if(!areas.length)throw Error('Add at least one area.');
         for(const [transaction,payer,key] of [['Sale','Seller','seller'],['Sale','Buyer','buyer'],['Rent','Landlord','landlord'],['Rent','Tenant','tenant']]){
-          const result=await db.from('commission_settings').update({commission_type:'percentage',commission_value:next[key],is_enabled:next[key]>0})
+          const result=await db.from('commission_settings').update({commission_type:'percentage',commission_value:next[key],is_enabled:enabled[key+'_enabled']})
             .eq('transaction_type',transaction).eq('payer_role',payer).select('commission_id').single();
           if(result.error)throw result.error;
         }
         const result=await db.from('website_settings').upsert([
-          {setting_key:'commission_policy',setting_value:next},
+          {setting_key:'commission_policy',setting_value:{...next,...enabled}},
           {setting_key:'city_areas',setting_value:areas}
         ],{onConflict:'setting_key'}).select('setting_key');
         if(result.error||result.data?.length!==2)throw result.error||Error('Settings could not be saved.');
-        settings.commission_policy=next;settings.city_areas=cityAreas=areas;
+        settings.commission_policy={...next,...enabled};settings.city_areas=cityAreas=areas;
         await log('update','business_settings','commission_policy');toast('Business settings saved');
       }catch(err){$('business-error').hidden=false;$('business-error').textContent=error(err);}
+      finally{button.disabled=false;}
+    };
+  }
+  function websiteContactSettings(){
+    const main=$('admin-main');
+    main.innerHTML=`<div class="eyebrow">Public website controls</div><h2>Website & Contact</h2>
+      <p class="subtle">Changes are applied to the public website after saving.</p>
+      <form id="contact-settings-form"><div class="formgrid">
+        ${field('WhatsApp number (international format, digits only)','whatsapp_number','tel',settings.whatsapp_number||'','placeholder="923001234567"')}
+        ${field('Business contact phone','contact_phone','tel',settings.contact_phone||'','placeholder="+92 300 1234567"')}
+        ${field('Business email','contact_email','email',settings.contact_email||'','placeholder="info@example.com"')}
+        ${select('Show app install popup','install_prompt_enabled',['On','Off'],settings.install_prompt_enabled===false?'Off':'On')}
+      </div><p class="subtle">WhatsApp number should include country code 92 and no + sign or spaces. Install prompt availability depends on browser support; iPhone users will see manual Add to Home Screen instructions.</p>
+      <p id="contact-settings-error" class="notice error" hidden></p><div class="formactions"><button class="primary">Save website settings</button></div></form>`;
+    $('contact-settings-form').onsubmit=async e=>{
+      e.preventDefault();const f=new FormData(e.target),button=e.target.querySelector('button');button.disabled=true;
+      try{
+        const wa=String(f.get('whatsapp_number')||'').replace(/\\D/g,'');
+        const phone=String(f.get('contact_phone')||'').trim();
+        const email=String(f.get('contact_email')||'').trim();
+        if(wa&&!/^92[0-9]{10}$/.test(wa))throw Error('WhatsApp number must be Pakistan format 92 followed by 10 digits.');
+        if(email&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))throw Error('Enter a valid business email.');
+        const install=f.get('install_prompt_enabled')==='On';
+        const rows=[
+          {setting_key:'whatsapp_number',setting_value:wa},
+          {setting_key:'contact_phone',setting_value:phone},
+          {setting_key:'contact_email',setting_value:email},
+          {setting_key:'install_prompt_enabled',setting_value:install}
+        ];
+        const result=await db.from('website_settings').upsert(rows,{onConflict:'setting_key'}).select('setting_key');
+        if(result.error||result.data?.length!==4)throw result.error||Error('Website settings could not be saved.');
+        settings.whatsapp_number=wa;settings.contact_phone=phone;settings.contact_email=email;settings.install_prompt_enabled=install;
+        await log('update','website_settings','contact_and_install');toast('Website contact settings saved.');
+      }catch(err){$('contact-settings-error').hidden=false;$('contact-settings-error').textContent=error(err);}
       finally{button.disabled=false;}
     };
   }
@@ -346,7 +386,7 @@
     if(section==='Deals & transactions'){
       const f=$('record-form'),calc=()=>{
         const type=f.elements.deal_type.value,amount=Number(f.elements.deal_amount.value)||0;
-        const rate=type==='Sale'?policy().seller:type==='Rent'?policy().landlord:0;
+        const cp=policy();const rate=type==='Sale'?(cp.seller_enabled?cp.seller:0):type==='Rent'?(cp.landlord_enabled?cp.landlord:0):0;
         f.elements.commission_due.value=String(Math.round(amount*Number(rate)/100));
       };
       f.elements.deal_type.onchange=calc;f.elements.deal_amount.oninput=calc;
@@ -404,7 +444,7 @@
   function info(page){
     const text={
       about:['About PlotMark','PlotMark helps buyers, renters and property owners explore the Shahdadpur property market. Listings are reviewed by the PlotMark team before publication.'],
-      contact:['Contact PlotMark','For property inquiries, use the WhatsApp button on a listing.'],
+      contact:['Contact PlotMark',`For property inquiries, use the WhatsApp button on a listing. ${settings.contact_phone?'Phone: '+settings.contact_phone+'. ':''}${settings.contact_email?'Email: '+settings.contact_email+'. ':''}`],
       privacy:['Privacy','Private owner contact details and internal review information are intended for the PlotMark team. Property submissions are reviewed before publication.'],
       terms:['Terms and conditions','Property information is supplied by submitters and should be independently verified before any transaction. Contact PlotMark for current availability and details.']
     }[page];
@@ -416,7 +456,7 @@
     if(window.PLOTMARK_ADMIN_PAGE){await adminRoute();return;}
     if(hash==='admin'){location.replace('https://admin.plotmark.pk/login');return;}
     if(location.pathname.replace(/\/$/,'')==='/admin-panel'){location.replace('https://admin.plotmark.pk/login');return;}
-    if(['about','contact','privacy','terms'].includes(hash)){info(hash);return;}
+    if(['about','contact','privacy','terms'].includes(hash)){await loadSettings().catch(()=>{});info(hash);return;}
     if(hash==='sale')filter.type='For sale';else if(hash==='rent')filter.type='For rent';else if(hash==='home'||hash==='sell')filter.type='All properties';
     if(hash.startsWith('property/')){
       try{await Promise.all([loadListings(),loadSettings()]);}catch{}
@@ -424,7 +464,7 @@
     }
     renderHome();
     if(hash==='sell')postForm();
-    try{await loadSettings().catch(()=>{});await loadSponsored().catch(()=>{});await loadListings();if(seq===routeSeq)renderHome();}
+    try{await loadSettings().catch(()=>{});if(seq===routeSeq)maybeShowInstallPrompt();await loadSponsored().catch(()=>{});await loadListings();if(seq===routeSeq)renderHome();}
     catch(e){
       if(seq!==routeSeq)return;
       try{
@@ -435,6 +475,22 @@
       }catch{$('results').innerHTML='<div class="notice error">Marketplace data could not be loaded. Please try again.</div>';}
     }
   }
+  function maybeShowInstallPrompt(){
+    if(installPromptShown||window.PLOTMARK_ADMIN_PAGE||settings.install_prompt_enabled===false)return;
+    if(localStorage.getItem('pm-installed')==='yes'||window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true)return;
+    const snooze=Number(localStorage.getItem('pm-install-snooze-until')||0);if(Date.now()<snooze)return;
+    installPromptShown=true;
+    const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+    const instructions=ios?'To install PlotMark on iPhone or iPad, tap Share in Safari, then choose “Add to Home Screen”.':deferredInstallPrompt?'Install PlotMark on your device for faster access and an app-like experience.':'If your browser supports installation, use its menu and choose “Install app” or “Add to Home Screen”.';
+    openModal('Install PlotMark',`<p class="subtle">${esc(instructions)}</p><div class="formactions"><button class="primary" id="install-now">${deferredInstallPrompt?'Install app':'How to install'}</button><button id="install-later">Not now</button></div>`);
+    $('install-later').onclick=()=>{localStorage.setItem('pm-install-snooze-until',String(Date.now()+7*24*60*60*1000));modal.close();};
+    $('install-now').onclick=async()=>{
+      if(deferredInstallPrompt){deferredInstallPrompt.prompt();const choice=await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;if(choice?.outcome==='accepted')localStorage.setItem('pm-installed','yes');modal.close();}
+      else{const message=ios?'In Safari, tap Share → Add to Home Screen → Add.':'Open your browser menu (⋮ or Share) and choose Install app or Add to Home Screen.';$('modal-content').querySelector('.subtle').textContent=message;$('install-now').textContent='Got it';$('install-now').onclick=()=>modal.close();}
+    };
+  }
+  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstallPrompt=e;if(!installPromptShown)setTimeout(maybeShowInstallPrompt,900);});
+  window.addEventListener('appinstalled',()=>{localStorage.setItem('pm-installed','yes');deferredInstallPrompt=null;if(modal.open)modal.close();});
   window.addEventListener('hashchange',route);
   if('serviceWorker' in navigator&&!window.PLOTMARK_ADMIN_PAGE&&!location.pathname.startsWith('/admin-panel'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
   route();
