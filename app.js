@@ -16,7 +16,7 @@
   let adminUser=null, adminSection='Overview', adminRows=[], routeSeq=0, toastTimer, sponsored=null;
   const types=['Property Sale','Property Rent'];
   let categories=['Plot','House','Flat','Shop','Commercial Plaza','Office','Warehouse','Agricultural Land'];
-  let cityAreas=['Bhittai Nagar','Main Hala Road','Green Town Housing Scheme Phase 2','Rehman Nagar Housing Scheme','Talha Homes / Police Training College','A One City / Shahpur Chakar Road','Gulshan-e-Dastageer / Tando Adam Road','Railway Station Road','Bodani Street','Hardaspur Road','Nawabshah Road','Tando Adam Road','Shahpur Chakar Road'];
+  let cityAreas=["Janipura","Ali Chok","Hala Chok","hardaspura","Jatiya town","azeem bhatti chok","syed mohala","Gulshan-E-iqbal","kabeer town","Sawai Road","Tando Adam Chowk","Shah Latif Colony","Abro Mohala","Maldasi Road","Insaf City","Society","Madarsa Road","Rajput Colony","Mughal Para","Hala Road","Eidgah Road","Muhajir Colony","Somer faqir","Nawabshah Road","Mai Sohni"];
   const defaultPolicy={seller:1,buyer:0,landlord:0,tenant:0};
   const dbType=t=>({'Property Sale':'Sale','Property Rent':'Rent'}[t]||t);
   const displayType=t=>({Sale:types[0],Rent:types[1]}[t]||t);
