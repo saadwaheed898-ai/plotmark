@@ -31,3 +31,5 @@ dialog{border:1px solid var(--line);border-radius:18px;background:var(--paper);c
   .nav:has(.public-actions) .navlinks{gap:8px}
   .nav:has(.public-actions) .navlinks .nav-cta{flex:1 1 0;min-width:0;padding:10px 5px;font-size:12px;min-height:40px}
 }
+
+.per-sqft{color:var(--green);font-size:13px;font-weight:750;margin:-3px 0 12px;}
