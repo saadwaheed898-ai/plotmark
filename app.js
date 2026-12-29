@@ -398,10 +398,55 @@
       const q=$('record-search').value.toLowerCase();const rows=adminRows.filter(r=>JSON.stringify(r).toLowerCase().includes(q));
       $('records').innerHTML=rows.length?rows.map(r=>`<article class="record"><strong>${esc(r.title||r.name||r.full_name||r.advertiser_name||r.setting_key||r.action||r[key])}</strong>
         <p class="subtle">${fields.slice(0,5).filter(k=>r[k]!=null).map(k=>esc(k.replaceAll('_',' '))+': '+esc(typeof r[k]==='object'?JSON.stringify(r[k]):r[k])).join(' · ')}</p>
-        <div class="formactions">${section==='Submissions'?'<button data-action="review">Review</button>':section==='Activity logs'?'':'<button data-action="edit">Edit</button>'}</div></article>`).join(''):'<p class="notice">No records found.</p>';
-      [...$('records').querySelectorAll('.record')].forEach((el,i)=>el.querySelector('button')?.addEventListener('click',()=>section==='Submissions'?review(rows[i]):editRecord(section,rows[i])));
+        <div class="formactions">${section==='Submissions'?'<button data-action="review">Review</button>':section==='Activity logs'?'':'<button data-action="edit">Edit</button>'}${['Properties','Property images'].includes(section)?'<button type="button" data-action="delete" class="danger">Delete</button>':''}</div></article>`).join(''):'<p class="notice">No records found.</p>';
+      [...$('records').querySelectorAll('.record')].forEach((el,i)=>{
+        el.querySelector('[data-action="review"]')?.addEventListener('click',()=>review(rows[i]));
+        el.querySelector('[data-action="edit"]')?.addEventListener('click',()=>editRecord(section,rows[i]));
+        el.querySelector('[data-action="delete"]')?.addEventListener('click',()=>deleteAdminRecord(section,rows[i]));
+      });
     };
     $('record-search').oninput=draw;draw();if($('new-record'))$('new-record').onclick=()=>editRecord(section,null);
+  }
+  async function deleteAdminRecord(section,row){
+    const label=section==='Properties'?(row.public_id||row.title||row.id):'this property photo';
+    if(!window.confirm(section==='Properties'
+      ?'Permanently delete '+label+'? Its property photos will also be removed from Supabase Storage. Deal history and the original submission record will be retained.'
+      :'Permanently delete this photo and its Supabase Storage file?'))return;
+    try{
+      if(section==='Property images'){
+        if(!row.object_path)throw Error('Storage object path is missing; deletion stopped to avoid leaving an untracked file.');
+        const removed=await db.storage.from(cfg.publicBucket).remove([row.object_path]);
+        if(removed.error)throw removed.error;
+        const result=await db.from('property_images').delete().eq('image_id',row.image_id);
+        if(result.error)throw result.error;
+      }else if(section==='Properties'){
+        const {data:images,error:imageError}=await db.from('property_images').select('object_path,submission_id').eq('property_id',row.id);
+        if(imageError)throw imageError;
+        const paths=(images||[]).map(x=>x.object_path).filter(Boolean);
+        if(paths.length){
+          const removed=await db.storage.from(cfg.publicBucket).remove(paths);
+          if(removed.error)throw removed.error;
+        }
+        const submissionIds=[...new Set((images||[]).map(x=>x.submission_id).filter(Boolean))];
+        for(const submissionId of submissionIds){
+          const {data:submission,error:submissionError}=await db.from('submissions').select('photo_paths').eq('submission_id',submissionId).maybeSingle();
+          if(submissionError)throw submissionError;
+          const pendingPaths=(submission?.photo_paths||[]).filter(Boolean);
+          if(pendingPaths.length){
+            const removed=await db.storage.from(cfg.pendingBucket).remove(pendingPaths);
+            if(removed.error)throw removed.error;
+          }
+        }
+        const result=await db.from('properties').delete().eq('id',row.id);
+        if(result.error)throw result.error;
+      }else return;
+      await log('delete',section==='Properties'?'properties':'property_images',row[key]||row.id);
+      toast(section==='Properties'?'Listing deleted; its stored photos were removed.':'Photo and stored file deleted.');
+      await adminPage();
+    }catch(err){
+      toast('Delete failed: '+error(err));
+      await adminPage();
+    }
   }
   function editRecord(section,row){
     const [table,key,fields]=sections[section];
