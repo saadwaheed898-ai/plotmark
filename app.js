@@ -27,7 +27,7 @@
   function header(admin=false){
     const home=window.PLOTMARK_ADMIN_PAGE?publicUrl:'/';
     return `<header class="header"><nav class="nav"><a class="brand" href="${home}">${logo}<span><strong>Plot<span style="color:#287e6c">Mark</span></strong><small>Shahdadpur property marketplace</small></span></a>
-      <div class="navlinks">${admin||window.PLOTMARK_ADMIN_PAGE?`<a href="${home}">Website</a>`:`<a href="#sale">Buy</a><a href="#sell">Sell</a><a href="#rent">Rent</a><a class="optional" href="/map/">Map</a>`}</div>
+      <div class="navlinks">${admin||window.PLOTMARK_ADMIN_PAGE?`<a href="${home}">Website</a>`:`<a href="#sale">Buy</a><a href="#sell">Sell</a><a href="#rent">Rent</a>`}</div>
       ${admin?'<button id="signout">Sign out</button>':window.PLOTMARK_ADMIN_PAGE?'':'<div class="public-actions"><button class="primary" id="post">＋ Post property</button></div>'}</nav></header>`;
   }
   function footer(){const phone=String(settings.contact_phone||'').trim(),email=String(settings.contact_email||'').trim();return `<footer class="footer"><div class="container footer-inner"><div class="footer-top"><span>© PlotMark · Shahdadpur</span></div><div class="footer-links"><button type="button" id="share-app" class="share-footer">↗ Share PlotMark</button>${phone?`<a href="tel:${esc(phone)}">${esc(phone)}</a>`:''}${email?`<a href="mailto:${esc(email)}">${esc(email)}</a>`:''}<a href="#about">About</a><a href="#contact">Contact</a><a href="#privacy">Privacy</a><a href="#terms">Terms</a></div></div></footer>`;}
