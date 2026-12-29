@@ -16,10 +16,10 @@ dialog{border:1px solid var(--line);border-radius:18px;background:var(--paper);c
 
 /* Mobile public navigation: dedicated brand/action row and evenly spaced links row. */
 @media(max-width:760px){
-  body:not(.admin-page) .nav{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;min-height:0;padding-top:9px;padding-bottom:0}
-  body:not(.admin-page) .brand{order:1;flex:1 1 auto;min-width:0;margin-right:0;padding-bottom:9px}
-  body:not(.admin-page) .public-actions{order:2;flex:0 0 auto;padding-bottom:9px}
-  body:not(.admin-page) .navlinks{order:3;flex:0 0 100%;width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;overflow:visible;white-space:nowrap;padding:9px 2px 11px;border-top:1px solid var(--line)}
-  body:not(.admin-page) .navlinks a{display:block;flex:1 1 0;text-align:center;font-size:13px;line-height:1.2;padding:3px 0}
-  body:not(.admin-page) .nav .primary{font-size:12px;padding:10px 12px;white-space:nowrap}
+  .nav:has(.public-actions){display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;min-height:0;padding-top:9px;padding-bottom:0}
+  .nav:has(.public-actions) .brand{order:1;flex:1 1 auto;min-width:0;margin-right:0;padding-bottom:9px}
+  .nav:has(.public-actions) .public-actions{order:2;flex:0 0 auto;padding-bottom:9px}
+  .nav:has(.public-actions) .navlinks{order:3;flex:0 0 100%;width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;overflow:visible;white-space:nowrap;padding:9px 2px 11px;border-top:1px solid var(--line)}
+  .nav:has(.public-actions) .navlinks a{display:block;flex:1 1 0;text-align:center;font-size:13px;line-height:1.2;padding:3px 0}
+  .nav:has(.public-actions) .primary{font-size:12px;padding:10px 12px;white-space:nowrap}
 }
