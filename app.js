@@ -198,7 +198,7 @@
       ${field('Owner / landlord contact name','owner_name','text','','required')}
       ${field('Private phone','owner_phone','tel','','required')}
       ${select('Submitter role','submitter_role',['owner','agent','landlord'])}
-      <label class="field"><span>Photos (up to 3)</span><input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
+      <label class="field"><span>Photos (up to 3 · max 5 MB each · auto-compressed)</span><input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
       </div><p id="post-error" hidden class="notice error"></p><div class="formactions"><button class="primary">Submit for review</button></div></form>`);
     const form=$('post-form');
     const refresh=()=>{const f=form.elements;const t=f.submission_type.value;f.category.innerHTML=opts(t===types[1]?categories.filter(c=>c!=='Plot'):categories,f.category.value);f.asking_price.required=f.price_mode.value!=='Contact for Price';};
@@ -440,7 +440,8 @@
         }
         const file=f.get('media_file');
         if(file?.size){
-          if(!['image/jpeg','image/png','image/webp','video/mp4'].includes(file.type)||file.size>20*1024*1024)throw Error('Use a JPEG, PNG, WebP or MP4 file up to 20 MB.');
+          if(!['image/jpeg','image/png','image/webp','video/mp4'].includes(file.type))throw Error('Use a JPEG, PNG, WebP or MP4 file.');
+          if(file.size>(section==='Property images'?5:20)*1024*1024)throw Error(section==='Property images'?'Property photos must be up to 5 MB each.':'Advertisement media must be up to 20 MB.');
           if(section==='Property images'&&file.type==='video/mp4')throw Error('Property images must be photos.');
           const uploadFile=section==='Property images'?await compressPropertyPhoto(file):file;
           const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','video/mp4':'mp4'}[uploadFile.type]||'jpg';
