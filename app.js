@@ -28,9 +28,9 @@
     const home=window.PLOTMARK_ADMIN_PAGE?publicUrl:'/';
     return `<header class="header"><nav class="nav"><a class="brand" href="${home}">${logo}<span><strong>Plot<span style="color:#287e6c">Mark</span></strong><small>Shahdadpur property marketplace</small></span></a>
       <div class="navlinks">${admin||window.PLOTMARK_ADMIN_PAGE?`<a href="${home}">Website</a>`:`<a href="#sale">Buy</a><a href="#sell">Sell</a><a href="#rent">Rent</a><a href="#saved">Saved</a><a class="optional" href="/map/">Map</a>`}</div>
-      ${admin?'<button id="signout">Sign out</button>':window.PLOTMARK_ADMIN_PAGE?'':'<div class="public-actions"><button type="button" id="share-app" aria-label="Share PlotMark app">↗ Share app</button><button class="primary" id="post">＋ Post property</button></div>'}</nav></header>`;
+      ${admin?'<button id="signout">Sign out</button>':window.PLOTMARK_ADMIN_PAGE?'':'<div class="public-actions"><button class="primary" id="post">＋ Post property</button></div>'}</nav></header>`;
   }
-  function footer(){const phone=String(settings.contact_phone||'').trim(),email=String(settings.contact_email||'').trim();return `<footer class="footer"><div class="container row"><span>© PlotMark · Shahdadpur</span><div>${phone?`<a href="tel:${esc(phone)}">${esc(phone)}</a>`:''}${email?`<a href="mailto:${esc(email)}">${esc(email)}</a>`:''}<a href="#about">About</a><a href="#contact">Contact</a><a href="#privacy">Privacy</a><a href="#terms">Terms</a></div></div></footer>`;}
+  function footer(){const phone=String(settings.contact_phone||'').trim(),email=String(settings.contact_email||'').trim();return `<footer class="footer"><div class="container footer-inner"><div class="footer-top"><span>© PlotMark · Shahdadpur</span><button type="button" id="share-app" class="share-footer">↗ Share PlotMark</button></div><div class="footer-links">${phone?`<a href="tel:${esc(phone)}">${esc(phone)}</a>`:''}${email?`<a href="mailto:${esc(email)}">${esc(email)}</a>`:''}<a href="#about">About</a><a href="#contact">Contact</a><a href="#privacy">Privacy</a><a href="#terms">Terms</a></div></div></footer>`;}
   async function shareApp(){
     const shareData={title:'PlotMark Properties',text:'Explore property for sale and rent in Shahdadpur on PlotMark.',url:publicUrl};
     try{
@@ -527,17 +527,18 @@
     if(installPromptShown||window.PLOTMARK_ADMIN_PAGE||settings.install_prompt_enabled===false)return;
     if(localStorage.getItem('pm-installed')==='yes'||window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true)return;
     const snooze=Number(localStorage.getItem('pm-install-snooze-until')||0);if(Date.now()<snooze)return;
-    installPromptShown=true;
     const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
-    const instructions=ios?'To install PlotMark on iPhone or iPad, tap Share in Safari, then choose “Add to Home Screen”.':deferredInstallPrompt?'Install PlotMark on your device for faster access and an app-like experience.':'If your browser supports installation, use its menu and choose “Install app” or “Add to Home Screen”.';
-    openModal('Install PlotMark',`<p class="subtle">${esc(instructions)}</p><div class="formactions"><button class="primary" id="install-now">${deferredInstallPrompt?'Install app':'How to install'}</button><button id="install-later">Not now</button></div>`);
+    if(!deferredInstallPrompt&&!ios)return;
+    installPromptShown=true;
+    const instructions=ios?'Add PlotMark to your Home Screen for quick, app-like access. In Safari, tap Share, then “Add to Home Screen”.':'Install PlotMark for faster access and a full-screen app experience.';
+    openModal('Install PlotMark',`<p class="subtle">${esc(instructions)}</p><div class="formactions"><button class="primary" id="install-now">${deferredInstallPrompt?'Install PlotMark':'View install steps'}</button><button id="install-later">Maybe later</button></div>`);
     $('install-later').onclick=()=>{localStorage.setItem('pm-install-snooze-until',String(Date.now()+7*24*60*60*1000));modal.close();};
     $('install-now').onclick=async()=>{
-      if(deferredInstallPrompt){deferredInstallPrompt.prompt();const choice=await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;if(choice?.outcome==='accepted')localStorage.setItem('pm-installed','yes');modal.close();}
+      if(deferredInstallPrompt){const promptEvent=deferredInstallPrompt;deferredInstallPrompt=null;promptEvent.prompt();const choice=await promptEvent.userChoice;if(choice?.outcome==='accepted')localStorage.setItem('pm-installed','yes');modal.close();}
       else{const message=ios?'In Safari, tap Share → Add to Home Screen → Add.':'Open your browser menu (⋮ or Share) and choose Install app or Add to Home Screen.';$('modal-content').querySelector('.subtle').textContent=message;$('install-now').textContent='Got it';$('install-now').onclick=()=>modal.close();}
     };
   }
-  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstallPrompt=e;if(!installPromptShown)setTimeout(maybeShowInstallPrompt,900);});
+  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstallPrompt=e;if(!installPromptShown)setTimeout(maybeShowInstallPrompt,450);});
   window.addEventListener('appinstalled',()=>{localStorage.setItem('pm-installed','yes');deferredInstallPrompt=null;if(modal.open)modal.close();});
   db.auth.onAuthStateChange((event)=>{
     if(event==='PASSWORD_RECOVERY'||(recoveryMode&&event==='SIGNED_IN')){
