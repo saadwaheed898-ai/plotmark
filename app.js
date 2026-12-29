@@ -27,7 +27,7 @@
   function header(admin=false){
     const home=window.PLOTMARK_ADMIN_PAGE?publicUrl:'/';
     return `<header class="header"><nav class="nav"><a class="brand" href="${home}">${logo}<span><strong>Plot<span style="color:#287e6c">Mark</span></strong><small>Shahdadpur property marketplace</small></span></a>
-      <div class="navlinks">${admin||window.PLOTMARK_ADMIN_PAGE?`<a href="${home}">Website</a>`:`<a href="#sale">Buy</a><a href="#sell">Sell</a><a href="#rent">Rent</a>`}</div>
+      <div class="navlinks">${admin||window.PLOTMARK_ADMIN_PAGE?`<a href="${home}">Website</a>`:`<button type="button" class="primary nav-cta" data-nav="buy">Buy</button><button type="button" class="primary nav-cta" data-nav="sell">Sell</button><button type="button" class="primary nav-cta" data-nav="rent">Rent</button>`}</div>
       ${admin?'<button id="signout">Sign out</button>':window.PLOTMARK_ADMIN_PAGE?'':'<div class="public-actions"><button class="primary" id="post">＋ Post property</button></div>'}</nav></header>`;
   }
   function footer(){const phone=String(settings.contact_phone||'').trim(),email=String(settings.contact_email||'').trim();return `<footer class="footer"><div class="container footer-inner"><div class="footer-top"><span>© PlotMark · Shahdadpur</span></div><div class="footer-links"><button type="button" id="share-app" class="share-footer">↗ Share PlotMark</button>${phone?`<a href="tel:${esc(phone)}">${esc(phone)}</a>`:''}${email?`<a href="mailto:${esc(email)}">${esc(email)}</a>`:''}<a href="#about">About</a><a href="#contact">Contact</a><a href="#privacy">Privacy</a><a href="#terms">Terms</a></div></div></footer>`;}
@@ -41,7 +41,13 @@
       if(copied)toast('PlotMark app link copied.');else prompt('Copy PlotMark app link:',publicUrl);
     }catch(e){if(e?.name!=='AbortError')toast('Unable to open sharing. Copy this link: '+publicUrl);}
   }
-  function bindHeader(){if($('post'))$('post').onclick=postForm;if($('share-app'))$('share-app').onclick=shareApp;if($('signout'))$('signout').onclick=async()=>{await db.auth.signOut();adminUser=null;route();};}
+  function bindHeader(){if($('post'))$('post').onclick=()=>postForm(types[0]);if($('share-app'))$('share-app').onclick=shareApp;document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{const action=b.dataset.nav;if(action==='sell')postForm(types[0]);else if(action==='rent')postForm(types[1]);else if(action==='buy')showBuyContact();});if($('signout'))$('signout').onclick=async()=>{await db.auth.signOut();adminUser=null;route();};}
+  function showBuyContact(){
+    const phone=String(settings.contact_phone||'').trim(),email=String(settings.contact_email||'').trim(),wa=String(settings.whatsapp_number||'').replace(/\\D/g,'');
+    const message=encodeURIComponent('Assalam-o-Alaikum, I am interested in buying a property in Shahdadpur. Please guide me.');
+    const contact=wa?'<a class="primary" style="display:inline-block;text-decoration:none;padding:12px 16px;border-radius:10px" href="https://wa.me/'+esc(wa)+'?text='+message+'" target="_blank" rel="noopener">Contact on WhatsApp</a>':'<p class="notice">WhatsApp contact is not available yet. Please use the contact details below.</p>';
+    openModal('Buy a property',`<p class="subtle">Looking to buy in Shahdadpur? Contact PlotMark and our team will help you find suitable properties.</p><div style="display:grid;gap:12px;margin-top:16px">${contact}${phone?'<p><strong>Phone:</strong> '+esc(phone)+'</p>':''}${email?'<p><strong>Email:</strong> <a href="mailto:'+esc(email)+'">'+esc(email)+'</a></p>':''}${!phone&&!email&&!wa?'<p class="notice">PlotMark contact details are being configured. Please check back shortly.</p>':''}</div>`);
+  }
   function openModal(title,html){
     content.innerHTML=`<div class="modalhead"><h2>${esc(title)}</h2><button id="close-modal" aria-label="Close">✕</button></div>${html}`;
     $('close-modal').onclick=()=>modal.close();if(!modal.open)modal.showModal();
