@@ -23,3 +23,11 @@ dialog{border:1px solid var(--line);border-radius:18px;background:var(--paper);c
   .nav:has(.public-actions) .navlinks a{display:block;flex:1 1 0;text-align:center;font-size:13px;line-height:1.2;padding:3px 0}
   .nav:has(.public-actions) .primary{font-size:12px;padding:10px 12px;white-space:nowrap}
 }
+
+/* Consistent green action buttons for public Buy / Sell / Rent navigation. */
+.navlinks .nav-cta{background:var(--green);color:#fff;border:1px solid var(--green);border-radius:10px;padding:11px 17px;font-size:13px;font-weight:700;white-space:nowrap;min-height:42px}
+.navlinks .nav-cta:hover{background:var(--dark);filter:none}
+@media(max-width:760px){
+  .nav:has(.public-actions) .navlinks{gap:8px}
+  .nav:has(.public-actions) .navlinks .nav-cta{flex:1 1 0;min-width:0;padding:10px 5px;font-size:12px;min-height:40px}
+}
