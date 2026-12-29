@@ -92,6 +92,32 @@
       for(const p of listings){const imgs=(images||[]).filter(i=>i.property_id===p.id&&i.image_url);p.images=imgs.sort((a,b)=>Number(b.is_cover)-Number(a.is_cover)).map(i=>i.image_url);}
     }
   }
+  async function compressPropertyPhoto(file){
+    const maxBytes=800*1024,maxDimension=1920;
+    let bitmap;
+    try{bitmap=await createImageBitmap(file);}catch{throw Error('This photo could not be opened. Please choose another image.');}
+    try{
+      const scale=Math.min(1,maxDimension/Math.max(bitmap.width,bitmap.height));
+      const canvas=document.createElement('canvas');
+      canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+      canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+      const ctx=canvas.getContext('2d',{alpha:false});
+      if(!ctx)throw Error('Photo compression is not supported by this browser.');
+      ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+      const encode=(type,quality)=>new Promise(resolve=>canvas.toBlob(resolve,type,quality));
+      let blob=await encode('image/webp',0.86),mime='image/webp';
+      if(!blob||blob.type!=='image/webp'){blob=await encode('image/jpeg',0.86);mime='image/jpeg';}
+      if(!blob)throw Error('Photo compression failed. Please try another image.');
+      for(const quality of [0.80,0.74,0.68]){
+        if(blob.size<=maxBytes)break;
+        blob=await encode(mime,quality);
+        if(!blob)throw Error('Photo compression failed. Please try another image.');
+      }
+      const ext=mime==='image/webp'?'webp':'jpg';
+      return new File([blob],file.name.replace(/\.[^.]+$/,'')+'.'+ext,{type:mime,lastModified:Date.now()});
+    }finally{bitmap.close?.();}
+  }
   function price(p){return p.price_mode==='Contact for Price'?'Contact for Price':`Rs. ${money(p.price)}${p.price_mode==='Negotiable'?' · Negotiable':''}`;}
   function pricePerSqFt(p){
     const unit=String(p.area_unit||'').trim().toLowerCase().replace(/\s+/g,' ');
@@ -183,9 +209,10 @@
       try{
         if(files.length>3)throw Error('Please select at most 3 photos.');
         for(const file of files){
-          if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024)throw Error('Use JPEG, PNG or WebP photos up to 5 MB each.');
-          const path='pending/'+id+'/'+crypto.randomUUID()+'.'+({ 'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[file.type]);
-          const {error}=await db.storage.from(cfg.pendingBucket).upload(path,file);if(error)throw error;paths.push(path);
+          if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024)throw Error('Choose JPEG, PNG or WebP photos up to 5 MB each.');
+          const compressed=await compressPropertyPhoto(file);
+          const path='pending/'+id+'/'+crypto.randomUUID()+'.'+(compressed.type==='image/webp'?'webp':'jpg');
+          const {error}=await db.storage.from(cfg.pendingBucket).upload(path,compressed,{contentType:compressed.type});if(error)throw error;paths.push(path);
         }
         const row={submission_id:id,submission_code:'SUB-'+id.slice(0,8).toUpperCase(),submission_type:dbType(f.get('submission_type')),category:f.get('category'),title:f.get('title').trim(),city:'Shahdadpur',neighborhood:f.get('neighborhood').trim(),address:f.get('address'),area_value:Number(f.get('area')),area_unit:f.get('area_unit'),asking_price:f.get('asking_price')?Number(f.get('asking_price')):null,price_mode:f.get('price_mode'),description:f.get('description'),bedrooms:f.get('bedrooms')?Number(f.get('bedrooms')):null,bathrooms:f.get('bathrooms')?Number(f.get('bathrooms')):null,owner_name:f.get('owner_name'),owner_phone:f.get('owner_phone'),submitter_role:f.get('submitter_role'),utilities:f.getAll('utilities'),photo_paths:paths,status:'pending'};
         const {error}=await db.from('submissions').insert(row);if(error)throw error;
@@ -415,9 +442,10 @@
         if(file?.size){
           if(!['image/jpeg','image/png','image/webp','video/mp4'].includes(file.type)||file.size>20*1024*1024)throw Error('Use a JPEG, PNG, WebP or MP4 file up to 20 MB.');
           if(section==='Property images'&&file.type==='video/mp4')throw Error('Property images must be photos.');
-          const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','video/mp4':'mp4'}[file.type];
+          const uploadFile=section==='Property images'?await compressPropertyPhoto(file):file;
+          const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','video/mp4':'mp4'}[uploadFile.type]||'jpg';
           const path='media/'+crypto.randomUUID()+'.'+ext;
-          const uploaded=await db.storage.from(cfg.publicBucket).upload(path,file);if(uploaded.error)throw uploaded.error;
+          const uploaded=await db.storage.from(cfg.publicBucket).upload(path,uploadFile,{contentType:uploadFile.type});if(uploaded.error)throw uploaded.error;
           const url=db.storage.from(cfg.publicBucket).getPublicUrl(path).data.publicUrl;
           if(section==='Advertisements'){changes.media_url=url;changes.media_type=file.type==='video/mp4'?'video':'image';}
           else{changes.object_path=path;changes.image_url=url;}
