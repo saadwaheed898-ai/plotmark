@@ -203,15 +203,40 @@
     settings.commission_policy=commissionPolicy;
     await adminPage();
   }
+  function passwordRecovery(){
+    app.innerHTML=header(false)+`<main class="login"><div class="eyebrow">Secure account recovery</div><h2 style="margin:7px 0">Choose a new password</h2>
+      <p class="subtle">Set a new password for your PlotMark administrator account.</p><form id="recovery-form">
+      ${field('New password','password','password','','required minlength="8" autocomplete="new-password"')}
+      ${field('Confirm new password','confirm','password','','required minlength="8" autocomplete="new-password"')}
+      <p id="recovery-error" class="notice error" hidden></p><button class="primary">Save new password</button></form></main>`;
+    bindHeader();$('recovery-form').onsubmit=async e=>{
+      e.preventDefault();const f=new FormData(e.target),b=e.target.querySelector('button');
+      const password=String(f.get('password')||''),confirm=String(f.get('confirm')||'');
+      const errorBox=$('recovery-error');errorBox.hidden=true;
+      if(password.length<8||password!==confirm){errorBox.textContent=password!==confirm?'The passwords do not match.':'Use at least 8 characters.';errorBox.hidden=false;return;}
+      b.disabled=true;b.textContent='Saving…';
+      const {error}=await db.auth.updateUser({password});
+      if(error){errorBox.textContent=error.message;errorBox.hidden=false;b.disabled=false;b.textContent='Save new password';return;}
+      toast('Password updated successfully.');await adminRoute();
+    };
+  }
   function login(err=''){
     if(window.PLOTMARK_ADMIN_PAGE)history.replaceState(null,'','/login');
     app.innerHTML=header(false)+`<main class="login"><div class="eyebrow">PlotMark workspace</div><h2 style="margin:7px 0">Admin sign in</h2>
       <p class="subtle">Use your authorized PlotMark account.</p><form id="login-form">
       ${field('Email','email','email','','required autocomplete="username"')}
       ${field('Password','password','password','','required autocomplete="current-password"')}
-      <p id="login-error" class="notice error" ${err?'':'hidden'}>${esc(err)}</p><button class="primary">Sign in</button></form></main>`;
-    bindHeader();$('login-form').onsubmit=async e=>{
-      e.preventDefault();const f=new FormData(e.target);const b=e.target.querySelector('button');b.disabled=true;
+      <p id="login-error" class="notice error" ${err?'':'hidden'}>${esc(err)}</p><button class="primary">Sign in</button>
+      <button type="button" class="text-button" id="forgot-password">Forgot password?</button></form></main>`;
+    bindHeader();
+    $('forgot-password').onclick=async()=>{
+      const email=$('login-form').elements.email.value.trim();const box=$('login-error');
+      if(!email){box.textContent='Enter your admin email first.';box.hidden=false;return;}
+      const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:'https://plotmark-admin.pages.dev/'});
+      box.textContent=error?error.message:'If the account exists, a password reset email has been sent.';box.hidden=false;
+    };
+    $('login-form').onsubmit=async e=>{
+      e.preventDefault();const f=new FormData(e.target);const b=e.target.querySelector('button.primary');b.disabled=true;
       const {error}=await db.auth.signInWithPassword({email:f.get('email'),password:f.get('password')});
       if(error){$('login-error').hidden=false;$('login-error').textContent=error.message;b.disabled=false;}else await adminRoute();
     };
@@ -502,6 +527,9 @@
   }
   window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstallPrompt=e;if(!installPromptShown)setTimeout(maybeShowInstallPrompt,900);});
   window.addEventListener('appinstalled',()=>{localStorage.setItem('pm-installed','yes');deferredInstallPrompt=null;if(modal.open)modal.close();});
+  db.auth.onAuthStateChange((event)=>{
+    if(event==='PASSWORD_RECOVERY')setTimeout(passwordRecovery,0);
+  });
   window.addEventListener('hashchange',route);
   if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
   route();
