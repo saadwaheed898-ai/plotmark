@@ -96,7 +96,7 @@
   function pricePerSqFt(p){
     const unit=String(p.area_unit||'').trim().toLowerCase().replace(/\s+/g,' ');
     const size=Number(p.area),amount=Number(p.price);
-    if(unit!=='sq ft'||p.price_mode==='Contact for Price'||!Number.isFinite(size)||size<=0||!Number.isFinite(amount)||amount<=0)return '';
+    if(dbType(p.submission_type||p.purpose)!=='Sale'||unit!=='sq ft'||p.price_mode==='Contact for Price'||!Number.isFinite(size)||size<=0||!Number.isFinite(amount)||amount<=0)return '';
     return `Rs. ${new Intl.NumberFormat('en-PK',{maximumFractionDigits:2}).format(amount/size)} / sq ft`;
   }
   function renderHome(){
