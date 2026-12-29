@@ -28,10 +28,20 @@
     const home=window.PLOTMARK_ADMIN_PAGE?publicUrl:'/';
     return `<header class="header"><nav class="nav"><a class="brand" href="${home}">${logo}<span><strong>Plot<span style="color:#287e6c">Mark</span></strong><small>Shahdadpur property marketplace</small></span></a>
       <div class="navlinks">${admin||window.PLOTMARK_ADMIN_PAGE?`<a href="${home}">Website</a>`:`<a href="#sale">Buy</a><a href="#sell">Sell</a><a href="#rent">Rent</a><a href="#saved">Saved</a><a class="optional" href="/map/">Map</a>`}</div>
-      ${admin?'<button id="signout">Sign out</button>':window.PLOTMARK_ADMIN_PAGE?'':'<button class="primary" id="post">＋ Post property</button>'}</nav></header>`;
+      ${admin?'<button id="signout">Sign out</button>':window.PLOTMARK_ADMIN_PAGE?'':'<div class="public-actions"><button type="button" id="share-app" aria-label="Share PlotMark app">↗ Share app</button><button class="primary" id="post">＋ Post property</button></div>'}</nav></header>`;
   }
   function footer(){const phone=String(settings.contact_phone||'').trim(),email=String(settings.contact_email||'').trim();return `<footer class="footer"><div class="container row"><span>© PlotMark · Shahdadpur</span><div>${phone?`<a href="tel:${esc(phone)}">${esc(phone)}</a>`:''}${email?`<a href="mailto:${esc(email)}">${esc(email)}</a>`:''}<a href="#about">About</a><a href="#contact">Contact</a><a href="#privacy">Privacy</a><a href="#terms">Terms</a></div></div></footer>`;}
-  function bindHeader(){if($('post'))$('post').onclick=postForm;if($('signout'))$('signout').onclick=async()=>{await db.auth.signOut();adminUser=null;route();};}
+  async function shareApp(){
+    const shareData={title:'PlotMark Properties',text:'Explore property for sale and rent in Shahdadpur on PlotMark.',url:publicUrl};
+    try{
+      if(navigator.share){await navigator.share(shareData);return;}
+      if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(publicUrl);toast('PlotMark app link copied. Share it with your friends.');return;}
+      const input=document.createElement('textarea');input.value=publicUrl;input.setAttribute('readonly','');input.style.position='fixed';input.style.opacity='0';document.body.append(input);input.select();
+      const copied=document.execCommand('copy');input.remove();
+      if(copied)toast('PlotMark app link copied.');else prompt('Copy PlotMark app link:',publicUrl);
+    }catch(e){if(e?.name!=='AbortError')toast('Unable to open sharing. Copy this link: '+publicUrl);}
+  }
+  function bindHeader(){if($('post'))$('post').onclick=postForm;if($('share-app'))$('share-app').onclick=shareApp;if($('signout'))$('signout').onclick=async()=>{await db.auth.signOut();adminUser=null;route();};}
   function openModal(title,html){
     content.innerHTML=`<div class="modalhead"><h2>${esc(title)}</h2><button id="close-modal" aria-label="Close">✕</button></div>${html}`;
     $('close-modal').onclick=()=>modal.close();if(!modal.open)modal.showModal();
