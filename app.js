@@ -146,10 +146,10 @@
       <button id="wa" class="primary">Contact on WhatsApp</button> <button id="detail-save">Save property</button></div>`:'<p class="notice">Property unavailable.</p>'}</div>`+footer();
     bindHeader();if(p){$('wa').onclick=()=>whatsapp(p);$('detail-save').onclick=()=>{toggleSave(id);toast('Saved properties updated');};}
   }
-  function postForm(){
-    openModal('Post a property',`<p class="subtle">Your submission will be reviewed before it appears publicly.</p>
+  function postForm(submissionType=types[0]){
+    openModal(submissionType===types[1]?'Submit Property for Rent':submissionType===types[0]?'Submit Property for Sale':'Post a property',`<p class="subtle">Your submission will be reviewed before it appears publicly.</p>
       <form id="post-form"><div class="formgrid" style="margin-top:14px">
-      ${select('Submission type','submission_type',types,types[0])}
+      ${select('Submission type','submission_type',types,submissionType)}
       ${select('Category','category',categories,'Plot')}
       ${field('Property title','title','text','','required maxlength="120"')}
       ${field('Area / neighborhood','neighborhood','text','','required maxlength="100" list="city-areas"')}
