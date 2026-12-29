@@ -15,7 +15,7 @@
   const logo=`<img class="brand-symbol" src="./plotmark-symbol.svg" alt="PlotMark logo" width="48" height="48">`;
   let filter={type:'All properties',area:'',category:'',id:'',sort:'Recent'}, listings=[], settings={};
   let adminUser=null, adminSection='Overview', adminRows=[], routeSeq=0, toastTimer, sponsored=null, deferredInstallPrompt=null, installPromptShown=false;
-  let recoveryMode=location.hash.includes('type=recovery')||new URLSearchParams(location.search).get('type')==='recovery';
+  let recoveryMode=location.hash.includes('type=recovery')||location.hash.includes('access_token=')||new URLSearchParams(location.search).get('type')==='recovery'||(new URLSearchParams(location.search).get('type')==='recovery'&&new URLSearchParams(location.search).has('token_hash'));
   const types=['Property Sale','Property Rent'];
   let categories=['Plot','House','Shop','Office','Residential','Commercial'];
   let cityAreas=["Janipura","Ali Chok","Hala Chok","hardaspura","Jatiya town","azeem bhatti chok","syed mohala","Gulshan-E-iqbal","kabeer town","Sawai Road","Tando Adam Chowk","Shah Latif Colony","Abro Mohala","Maldasi Road","Insaf City","Society","Madarsa Road","Rajput Colony","Mughal Para","Hala Road","Eidgah Road","Muhajir Colony","Somer faqir","Nawabshah Road","Mai Sohni"];
@@ -530,8 +530,15 @@
   window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstallPrompt=e;if(!installPromptShown)setTimeout(maybeShowInstallPrompt,900);});
   window.addEventListener('appinstalled',()=>{localStorage.setItem('pm-installed','yes');deferredInstallPrompt=null;if(modal.open)modal.close();});
   db.auth.onAuthStateChange((event)=>{
-    if(event==='PASSWORD_RECOVERY'){recoveryMode=true;setTimeout(passwordRecovery,0);}
+    if(event==='PASSWORD_RECOVERY'||(recoveryMode&&event==='SIGNED_IN')){
+      recoveryMode=true;setTimeout(passwordRecovery,0);
+    }
   });
+  if(recoveryMode){
+    db.auth.getSession().then(({data})=>{
+      if(data?.session)setTimeout(passwordRecovery,0);
+    }).catch(()=>{});
+  }
   window.addEventListener('hashchange',route);
   if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
   route();
