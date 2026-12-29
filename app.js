@@ -93,6 +93,12 @@
     }
   }
   function price(p){return p.price_mode==='Contact for Price'?'Contact for Price':`Rs. ${money(p.price)}${p.price_mode==='Negotiable'?' · Negotiable':''}`;}
+  function pricePerSqFt(p){
+    const unit=String(p.area_unit||'').trim().toLowerCase().replace(/\s+/g,' ');
+    const size=Number(p.area),amount=Number(p.price);
+    if(unit!=='sq ft'||p.price_mode==='Contact for Price'||!Number.isFinite(size)||size<=0||!Number.isFinite(amount)||amount<=0)return '';
+    return `Rs. ${new Intl.NumberFormat('en-PK',{maximumFractionDigits:2}).format(amount/size)} / sq ft`;
+  }
   function renderHome(){
     const saved=location.hash==='#saved';
     const isHome=!location.hash||location.hash==='#home';
@@ -127,7 +133,7 @@
     $('result-count').textContent=list.length+' properties found';
     if(!list.length){target.innerHTML=`<div class="empty"><div class="emptyicon">⌂</div><h3>${location.hash==='#saved'?'No saved properties':'No properties found'}</h3><p class="subtle">Try another search or submit a property for review.</p><button id="empty-post">Post property</button></div>`;$('empty-post').onclick=postForm;return;}
     target.innerHTML='<div class="cards">'+list.map(p=>`<article class="property">${p.images?.[0]?`<img src="${esc(p.images[0])}" alt="${esc(p.title)}">`:'<div class="placeholder">⌂</div>'}
-      <div class="cardbody"><span class="pill">${esc(displayType(p.submission_type||p.purpose))}</span><h3>${esc(p.title)}</h3><p class="subtle">${esc(p.neighborhood||p.city)} · ${esc(p.area)} ${esc(p.area_unit)}</p><div class="price">${esc(price(p))}</div>
+      <div class="cardbody"><span class="pill">${esc(displayType(p.submission_type||p.purpose))}</span><h3>${esc(p.title)}</h3><p class="subtle">${esc(p.neighborhood||p.city)} · ${esc(p.area)} ${esc(p.area_unit)}</p><div class="price">${esc(price(p))}</div>${pricePerSqFt(p)?`<p class="per-sqft">${esc(pricePerSqFt(p))}</p>`:'' }
       <div class="row"><a href="#property/${encodeURIComponent(p.id)}">View details →</a><button data-save="${esc(p.id)}">${savedIds().includes(p.id)?'♥ Saved':'♡ Save'}</button></div></div></article>`).join('')+'</div>';
     target.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>toggleSave(b.dataset.save));
   }
