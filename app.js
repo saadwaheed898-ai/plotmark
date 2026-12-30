@@ -62,8 +62,9 @@
         if(utilities.some(v=>!['Electricity','Gas','Water'].includes(v)))throw Error('Please select valid utility options.');
         if(isSale&&sellerCommissionRequired&&!f.get('seller_commission_agreed'))throw Error('Property Sale submit karne ke liye Seller Commission Agreement par razamandi dena zaroori hai.');
         if(files.length>3)throw Error('Please select at most 3 photos.');
+        // Validate the entire selected batch before uploading the first object.
+        if(files.some(file=>!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10*1024*1024))throw Error('Choose JPEG, PNG or WebP photos up to 10 MB each.');
         for(const file of files){
-          if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10*1024*1024)throw Error('Choose JPEG, PNG or WebP photos up to 10 MB each.');
           const compressed=await compressPropertyPhoto(file);
           const path='pending/'+id+'/'+crypto.randomUUID()+'.'+(compressed.type==='image/webp'?'webp':'jpg');
           const {error}=await db.storage.from(cfg.pendingBucket).upload(path,compressed,{contentType:compressed.type});if(error)throw error;paths.push(path);
