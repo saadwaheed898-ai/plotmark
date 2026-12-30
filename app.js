@@ -751,13 +751,66 @@
     const result=await db.from('properties').update({approval_status:'approved',published_at:new Date().toISOString()}).eq('id',p.id);if(result.error)throw result.error;
   }
   function info(page){
-    const text={
-      about:['About PlotMark','PlotMark helps buyers, renters and property owners explore the Shahdadpur property market. Listings are reviewed by the PlotMark team before publication.'],
-      contact:['Contact PlotMark',`For general questions or assistance, contact the PlotMark team using the details below.`],
-      privacy:['Privacy','Private owner contact details and internal review information are intended for the PlotMark team. Property submissions are reviewed before publication.'],
-      terms:['Terms and conditions','Property information is supplied by submitters and should be independently verified before any transaction. Contact PlotMark for current availability and details.']
-    }[page];
-    const contactDetails=page==='contact'?(()=>{const phone=String(settings.contact_phone||'').trim(),email=String(settings.contact_email||'').trim(),wa=String(settings.whatsapp_number||'').replace(/\\D/g,'');const message=encodeURIComponent('Assalam-o-Alaikum!\n\nMain PlotMark se rabta karna chahta/chahti hoon. Mujhe aapki property services ke baare mein maloomat chahiye.\n\nBarah-e-karam meri rehnumai farmayein.\n\nShukriya!\nPlotMark');return `<div class="contact-panel" style="margin-top:20px;display:grid;gap:14px"><h3>Get in touch</h3>${wa?`<a class="primary" style="display:inline-block;text-align:center;text-decoration:none;padding:14px 18px;border-radius:10px" href="https://wa.me/${esc(wa)}?text=${message}" target="_blank" rel="noopener">Contact us on WhatsApp</a>`:''}${phone?`<p><strong>Phone:</strong> <a href="tel:${esc(phone)}">${esc(phone)}</a></p>`:''}${email?`<p><strong>Email:</strong> <a href="mailto:${esc(email)}">${esc(email)}</a></p>`:''}${!wa&&!phone&&!email?'<p class="subtle">Contact details are not available yet.</p>':''}</div>`;})():'';app.innerHTML=header()+`<main class="container collection"><a href="#home">← Home</a><h1 class="section-title">${esc(text[0])}</h1><p class="subtle">${esc(text[1])}</p>${contactDetails}</main>`+footer();bindHeader();
+    const pages={
+      about:{
+        title:'PlotMark Ke Baare Mein',
+        intro:'PlotMark Shahdadpur ke liye aik property platform hai jahan log property for sale aur property for rent ki listings dekh sakte hain.',
+        sections:[
+          ['PlotMark Kya Hai?','PlotMark ka maqsad Shahdadpur mein property dhoondne aur apni property ki listing submit karne ka aik asaan aur munazzam zariya faraham karna hai.'],
+          ['Hamara Maqsad','Hum chahte hain ke buyers, sellers, tenants aur landlords ko property se mutalliq maloomat aik jagah par mil sake aur woh apni zaroorat ke mutabiq rabta kar saken.'],
+          ['PlotMark Kaam Kaise Karta Hai?','<ol><li>Property owner ya authorized person apni property ki details submit karta hai.</li><li>PlotMark ki team di gayi maloomat aur listing ka review karti hai.</li><li>Review aur approval ke baad listing app par show hoti hai.</li><li>Dilchaspi rakhne wale afraad listing dekh kar mazeed maloomat ke liye rabta kar sakte hain.</li></ol>'],
+          ['Hamara Trust System','PlotMark par verification ke teen alag indicators ho sakte hain: <strong>Contact Verified</strong>, <strong>Documents Verified</strong> aur <strong>Physical Visit</strong>. Koi badge sirf usi surat mein show hota hai jab us se mutalliq verification mukammal ho.'],
+          ['Hamari Commitment','Hum listings ko munazzam rakhne, ghalat ya gumrah-kun maloomat ki reports ka jaiza lene aur users ko wazeh maloomat faraham karne ki koshish karte hain. Property se mutalliq final faisla karne se pehle zaroori tasdeeq khud bhi karein.']
+        ]
+      },
+      contact:{
+        title:'PlotMark Se Rabta Karein',
+        intro:'Agar aapko property sale ya rent, listing submit karne, verification, ya kisi doosre maslay ke hawale se madad chahiye to PlotMark team se rabta karein.',
+        sections:[
+          ['Kin Mamlaat Mein Rabta Kar Sakte Hain?','<ul><li>Property sale ya rent ki maloomat</li><li>Apni property ki listing submit karna</li><li>Listing mein correction ya update karwana</li><li>Verification se mutalliq sawalat</li><li>Ghalat ya gumrah-kun listing report karna</li><li>Technical masla, feedback ya general complaint</li></ul>'],
+          ['Hamara Paigham','Aapki rai aur feedback hamare liye ahmiyat rakhta hai. Apna sawal ya masla wazeh taur par share karein taa-ke team aapki rehnumai kar sake.']
+        ]
+      },
+      privacy:{
+        title:'Privacy Policy',
+        intro:'Yeh Privacy Policy batati hai ke PlotMark par property submit karte aur platform istemal karte waqt kaunsi maloomat li ja sakti hai aur usay kis maqsad ke liye istemal kiya jata hai.',
+        sections:[
+          ['Kaunsi Maloomat Li Ja Sakti Hai?','Platform par aapka naam aur rabta details, property ki maloomat aur location, property ki tasaveer, verification ke liye diye gaye documents aur aapki taraf se di gayi mazeed maloomat li ja sakti hain.'],
+          ['Maloomat Ka Istemaal','Di gayi maloomat listing tayyar karne, submission ka review karne, zaroorat par aapse rabta karne, verification process aur platform ko behtar banane ke liye istemal ho sakti hai.'],
+          ['Public Aur Private Maloomat','Approved listing mein property ki munasib details, area aur property ki tasaveer show ho sakti hain. Owner ya submitter ki zaati rabta maloomat public listing ka hissa nahi hoti.'],
+          ['Documents Ki Hifazat','Verification ke liye diye gaye documents ko public listing ka hissa nahi banaya jata.'],
+          ['Maloomat Ki Hifazat','PlotMark munasib ehtiyati iqdamat ke zariye di gayi maloomat ko ghair-mutaliqa rasai ya ghalat istemaal se bachane ki koshish karta hai. Internet par data transfer ya storage ki mukammal security ki guarantee nahi di ja sakti.'],
+          ['Correction Ya Deletion Ki Darkhwast','Aap apni di hui maloomat mein correction ya deletion ki darkhwast PlotMark team ko bhej sakte hain. Darkhwast ka jaiza le kar munasib karwai ki jayegi; kuch records zaroori operational ya qanooni wajah se mehfooz rakhne par sakte hain.'],
+          ['Policy Mein Tabdeeli','PlotMark zaroorat ke mutabiq is policy ko update kar sakta hai. Nayi policy isi page par publish ki jayegi.'],
+          ['Aakhri Tareekh-e-Tajdeed','30 December 2026']
+        ]
+      },
+      terms:{
+        title:'Terms & Conditions',
+        intro:'PlotMark istemal karne, property listing submit karne ya kisi listing se rabta karne se pehle in sharaait ko parh lein.',
+        sections:[
+          ['Platform Ka Maqsad','PlotMark Shahdadpur mein property for sale aur property for rent ki listings dekhne aur submit karne ka zariya hai.'],
+          ['Listing Submit Karne Ki Sharaait','Submitter ko property ki durust, mukammal aur taza maloomat deni chahiye. Aisi property submit na karein jiske liye aap authorized na hon. Ghalat, na-mukammal ya gumrah-kun maloomat par mabni listing ko review ke dauran roka ya reject kiya ja sakta hai.'],
+          ['Review Aur Publication','Har submission review ke marhalay se guzarti hai. PlotMark listing ko approve aur publish, reject, inactive ya zaroorat par remove kar sakta hai. Listing submit karne se uski publication ki guarantee nahi hoti.'],
+          ['Verification Indicators','Contact Verified, Documents Verified aur Physical Visit ke indicators sirf unhi checks ko zahir karte hain jo PlotMark ne mukammal kiye hon. Yeh kisi property ki qanooni haisiyat, ownership, title, condition ya transaction ki mukammal guarantee nahi hain.'],
+          ['Buyers, Sellers, Tenants Aur Landlords Ki Zimmedari','Har user ko doosri party ki identity, authority, property documents, ownership, condition, availability aur tamam zaroori details apni tasalli ke mutabiq verify karni chahiye. Kisi bhi agreement ya payment se pehle munasib ehtiyat karein.'],
+          ['Listing Ki Taza Maloomat','Property owner ya submitter ko property ke sold, leased, unavailable ya kisi bhi relevant status change ki ittila PlotMark ko deni chahiye. Purani ya ghalat maloomat report ki ja sakti hai.'],
+          ['Ghair-Munasib Istemaal','Fraud, spam, fake listings, kisi doosre ki zaati maloomat ka ghair-mujaz istemaal, ya platform ko nuqsan pohanchane wali activity ki ijazat nahi.'],
+          ['Deals Aur Transactions','Property ke mutalliq final inspection, negotiation, agreement, payment aur transaction ka faisla mutaliqa parties ki zimmedari hai. Kisi bhi deal ko final karne se pehle tamam zaroori tasdeeq aur qanooni mashwara hasil karein.'],
+          ['Sharaait Mein Tabdeeli','PlotMark waqtan-fawaqtan in sharaait ko update kar sakta hai. Updated sharaait isi page par publish ki jayengi.']
+        ]
+      }
+    };
+    const data=pages[page];if(!data)return;
+    const sectionHtml=data.sections.map(([heading,body])=>'<section class="info-section"><h2>'+heading+'</h2><div class="info-copy">'+(body.startsWith('<')?body:esc(body))+'</div></section>').join('');
+    let contactDetails='';
+    if(page==='contact'){
+      const phone=String(settings.contact_phone||'').trim(),email=String(settings.contact_email||'').trim(),wa=String(settings.whatsapp_number||'').replace(/\\D/g,'');
+      const message=encodeURIComponent('Assalam-o-Alaikum!\\n\\nMain PlotMark se rabta karna chahta/chahti hoon. Mujhe aapki property services ke baare mein maloomat chahiye.\\n\\nBarah-e-karam meri rehnumai farmayein.\\n\\nShukriya!\\nPlotMark');
+      contactDetails='<section class="info-section"><h2>Contact Details</h2><div class="contact-panel">'+(wa?'<a class="primary info-contact-btn" href="https://wa.me/'+esc(wa)+'?text='+message+'" target="_blank" rel="noopener">WhatsApp Par Rabta Karein</a>':'')+(phone?'<p><strong>Phone:</strong> <a href="tel:'+esc(phone)+'">'+esc(phone)+'</a></p>':'')+(email?'<p><strong>Email:</strong> <a href="mailto:'+esc(email)+'">'+esc(email)+'</a></p>':'')+(!wa&&!phone&&!email?'<p class="subtle">Contact details filhal dastiyab nahi hain.</p>':'')+'</div></section>';
+    }
+    app.innerHTML=header()+'<main class="container collection info-page"><a class="back-home" href="#home">← Home</a><div class="info-intro"><div class="eyebrow">PlotMark · Shahdadpur</div><h1 class="section-title">'+data.title+'</h1><p class="subtle">'+esc(data.intro)+'</p></div>'+sectionHtml+contactDetails+'</main>'+footer();
+    bindHeader();
   }
   async function route(){
     const seq=++routeSeq;const hash=location.hash.slice(1)||'home';
