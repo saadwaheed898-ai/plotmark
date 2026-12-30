@@ -15,7 +15,7 @@
   const logo=`<img class="brand-symbol" src="./plotmark-symbol.svg" alt="PlotMark logo" width="48" height="48">`;
   let filter={type:'All properties',area:'',category:'',id:'',sort:'Recent'}, listings=[], settings={};
   let adminUser=null, adminSection='Overview', adminRows=[], routeSeq=0, toastTimer, sponsored=null, deferredInstallPrompt=null, installPromptShown=false;
-  const publicCatalogueCacheKey='pm-public-catalogue-v1';
+  const publicCatalogueCacheKey='pm-public-catalogue-v1',publicSettingsCacheKey='pm-public-settings-v1';
   let offlineCatalogue=false,catalogueCachedAt=null;
   let recoveryMode=location.hash.includes('type=recovery')||location.hash.includes('access_token=')||new URLSearchParams(location.search).get('type')==='recovery'||(new URLSearchParams(location.search).get('type')==='recovery'&&new URLSearchParams(location.search).has('token_hash'));
   const types=['Property for Sale','Property for Rent'];
@@ -57,10 +57,22 @@
   function savedIds(){try{return JSON.parse(localStorage.getItem('pm-saved')||'[]')}catch{return []}}
   function toggleSave(id){const ids=savedIds();localStorage.setItem('pm-saved',JSON.stringify(ids.includes(id)?ids.filter(v=>v!==id):[...ids,id]));renderCards();}
   async function loadSettings(){
-    const {data}=await db.from('website_settings').select('setting_key,setting_value');
-    if(data){
-      settings=Object.fromEntries(data.map(r=>[r.setting_key,r.setting_value]));
-      if(Array.isArray(settings.city_areas))cityAreas=settings.city_areas;
+    const {data,error:settingsError}=await db.from('website_settings').select('setting_key,setting_value');
+    if(settingsError||!data){
+      if(!window.PLOTMARK_ADMIN_PAGE){
+        try{
+          const cached=JSON.parse(localStorage.getItem(publicSettingsCacheKey)||'null');
+          if(cached&&typeof cached==='object'){settings=cached;if(Array.isArray(settings.city_areas))cityAreas=settings.city_areas;return;}
+        }catch{}
+      }
+      if(settingsError)throw settingsError;
+      return;
+    }
+    settings=Object.fromEntries(data.map(r=>[r.setting_key,r.setting_value]));
+    if(Array.isArray(settings.city_areas))cityAreas=settings.city_areas;
+    if(!window.PLOTMARK_ADMIN_PAGE){
+      try{localStorage.setItem(publicSettingsCacheKey,JSON.stringify(settings));}
+      catch(cacheError){console.warn('Public settings cache was not updated:',cacheError);}
     }
   }
   function policy(){return {...defaultPolicy,seller_enabled:true,buyer_enabled:false,landlord_enabled:false,tenant_enabled:false,...(settings.commission_policy||{})};}
