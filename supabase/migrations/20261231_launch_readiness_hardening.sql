@@ -69,7 +69,7 @@ GRANT SELECT ON public.public_property_verifications TO anon, authenticated;
 
 -- Public ads expose creative fields and schedule only; advertiser/payment internals remain admin-only.
 REVOKE SELECT ON TABLE public.advertisements FROM anon, PUBLIC;
-GRANT SELECT (title, media_type, media_url, starts_at, ends_at, status, payment_status)
+GRANT SELECT (title, media_type, media_url, starts_at, ends_at, status, payment_status, created_at)
   ON TABLE public.advertisements TO anon;
 
 -- Existing partial unique index one_active_plotmark_ad already enforces one active sponsored ad.
