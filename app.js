@@ -179,7 +179,7 @@
     bindHeader();if(p){$('wa').onclick=()=>whatsapp(p);$('detail-save').onclick=()=>{toggleSave(id);toast('Saved properties updated');};}
   }
   function postForm(submissionType=types[0]){
-    openModal(submissionType===types[1]?'Submit Property for Rent':submissionType===types[0]?'Submit Property for Sale':'Post a property',`<p class="subtle">Your submission will be reviewed before it appears publicly.</p>
+    openModal(submissionType===types[1]?'Submit Property for Rent':submissionType===types[0]?'Submit Property for Sale':'Post a property',`<p class="subtle">Aapki bheji gayi property ki tafseelat pehle PlotMark ki team jaanchay gi. Manzoori ke baad hi yeh property public listing mein shamil ki jayegi.</p>
       <form id="post-form"><div class="formgrid" style="margin-top:14px">
       ${select('Submission type','submission_type',types,submissionType)}
       ${select('Category','category',categories,'Plot')}
