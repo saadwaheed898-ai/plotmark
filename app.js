@@ -175,7 +175,7 @@
       <h1 class="section-title">${esc(p.title)}</h1><p class="subtle">${esc(p.neighborhood)} · ${esc(p.city)} · ${esc(p.public_id)}</p>
       ${p.images?.map(u=>`<img src="${esc(u)}" alt="Property photo" style="max-width:100%;max-height:380px;border-radius:14px;margin:12px 8px 0 0">`).join('')||''}
       <div class="price">${esc(price(p))}</div><p>${esc(p.area)} ${esc(p.area_unit)} · ${esc(p.category)}</p><p style="margin:14px 0">${esc(p.description)}</p>
-      <button id="wa" class="primary">Contact on WhatsApp</button> <button id="detail-save">Save property</button></div>`:'<p class="notice">Property unavailable.</p>'}</div>`+footer();
+      <div class="contact-panel"><h3>Contact PlotMark</h3><p class="subtle">Ask us about this property. Your message will automatically include its Property ID.</p><button id="wa" class="primary">Contact Now</button>${settings.contact_phone?`<p><strong>Phone:</strong> <a href="tel:${esc(settings.contact_phone)}">${esc(settings.contact_phone)}</a></p>`:'' }${settings.contact_email?`<p><strong>Email:</strong> <a href="mailto:${esc(settings.contact_email)}">${esc(settings.contact_email)}</a></p>`:'' }</div> <button id="detail-save">Save property</button></div>`:'<p class="notice">Property unavailable.</p>'}</div>`+footer();
     bindHeader();if(p){$('wa').onclick=()=>whatsapp(p);$('detail-save').onclick=()=>{toggleSave(id);toast('Saved properties updated');};}
   }
   function postForm(submissionType=types[0]){
@@ -372,7 +372,7 @@
         const phone=String(f.get('contact_phone')||'').trim();
         const email=String(f.get('contact_email')||'').trim();
         if(wa&&!/^92[0-9]{10}$/.test(wa))throw Error('WhatsApp number must be Pakistan format 92 followed by 10 digits.');
-        if(email&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))throw Error('Enter a valid business email.');
+        if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error('Enter a valid business email.');
         const install=f.get('install_prompt_enabled')==='On';
         const rows=[
           {setting_key:'whatsapp_number',setting_value:wa},
