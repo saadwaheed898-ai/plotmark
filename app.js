@@ -673,7 +673,7 @@
       ${media?'<label class="field full"><span>Upload media</span><input name="media_file" type="file" accept="image/jpeg,image/png,image/webp,video/mp4"></label>':''}</div>
       <p id="record-error" class="notice error" hidden></p><div class="formactions"><button class="primary">Save</button></div></form>`);
     $('record-form').onsubmit=async e=>{
-      e.preventDefault();const f=new FormData(e.target),changes={};
+      e.preventDefault();const f=new FormData(e.target),changes={};let uploadedMediaPath=null;
       try{
         for(const [k,v] of f.entries()){
           if(k==='media_file')continue;
@@ -698,6 +698,7 @@
           const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','video/mp4':'mp4'}[uploadFile.type]||'jpg';
           const path=section==='Advertisements'?'media/ads/'+crypto.randomUUID()+'.'+ext:String(f.get('property_id')||'').trim()+'/'+crypto.randomUUID()+'.'+ext;
           const uploaded=await db.storage.from(cfg.publicBucket).upload(path,uploadFile,{contentType:uploadFile.type});if(uploaded.error)throw uploaded.error;
+          uploadedMediaPath=path;
           const url=db.storage.from(cfg.publicBucket).getPublicUrl(path).data.publicUrl;
           if(section==='Advertisements'){changes.media_url=url;changes.media_type=file.type==='video/mp4'?'video':'image';}
           else{changes.object_path=path;changes.image_url=url;}
@@ -713,6 +714,7 @@
         }
         const result=row?await db.from(table).update(changes).eq(key,row[key]):await db.from(table).insert(changes);
         if(result.error)throw result.error;
+        uploadedMediaPath=null;
         if(file?.size&&row&&section==='Property images'&&row.object_path&&changes.object_path!==row.object_path){
           const oldFile=await db.storage.from(cfg.publicBucket).remove([row.object_path]);
           if(oldFile.error)console.warn('Old listing photo cleanup needs review:',oldFile.error);
@@ -728,7 +730,10 @@
         }
         if(section==='Advertisements'){try{await refreshHomepageAd();}catch{toast('Advertisement saved, but homepage update failed.');}}
         await log(row?'update':'create',table,row?.[key]||changes[key]);modal.close();toast('Record saved');await adminPage();
-      }catch(e){$('record-error').hidden=false;$('record-error').textContent=error(e);}
+      }catch(e){
+        if(uploadedMediaPath){const cleanup=await db.storage.from(cfg.publicBucket).remove([uploadedMediaPath]);if(cleanup.error)console.warn('Failed media save cleanup needs review:',cleanup.error);}
+        $('record-error').hidden=false;$('record-error').textContent=error(e);
+      }
     };
     if(section==='Deals & transactions'){
       const f=$('record-form'),calc=()=>{
@@ -839,6 +844,7 @@
     };
   }
   async function publish(r){
+    if((r.photo_paths||[]).length>3)throw Error('This submission has more than 3 photos. Remove extra photos from Unlinked Photos before publishing.');
     const publicId='PM-'+r.submission_id.replaceAll('-','').slice(0,12).toUpperCase();
     let {data:p,error:e}=await db.from('properties').select('id,owner_contact_id').eq('public_id',publicId).maybeSingle();if(e)throw e;
     const row={public_id:publicId,title:r.title,address:r.address||r.neighborhood,city:'Shahdadpur',type:r.category,purpose:r.submission_type,
@@ -859,7 +865,7 @@
     const removedFeatures=await db.from('property_features').delete().eq('property_id',p.id).in('feature_name',['Electricity','Gas','Water']);
     if(removedFeatures.error)throw removedFeatures.error;
     if(utilities.length){const inserted=await db.from('property_features').insert(utilities.map(name=>({property_id:p.id,feature_name:name,feature_value:'Available'})));if(inserted.error)throw inserted.error;}
-    const pendingPaths=(r.photo_paths||[]).slice(0,3);
+    const pendingPaths=(r.photo_paths||[]).slice();
     for(const [i,path] of pendingPaths.entries()){
       const dest=p.id+'/'+path.split('/').pop();
       const download=await db.storage.from(cfg.pendingBucket).download(path);if(download.error)throw download.error;
