@@ -253,7 +253,6 @@
     'Advertisements':['advertisements','ad_id',['advertiser_name','title','media_type','media_url','starts_at','ends_at','payment_status','status']],
     'Admin users':['admin_users','user_id',['email','role','is_active']],
     'Activity logs':['activity_logs','log_id',['action','entity_type','entity_id','created_at']],
-    'Verification records':['verification_records','verification_id',['property_id','submission_id','verification_type','status','notes','verified_at']],
     'Website settings':['website_settings','setting_key',['setting_value']]
   };
   const bools=['is_active','is_enabled','is_cover'];
@@ -475,14 +474,38 @@
       const q=$('record-search').value.toLowerCase();const rows=adminRows.filter(r=>JSON.stringify(r).toLowerCase().includes(q));
       $('records').innerHTML=rows.length?rows.map(r=>`<article class="record"><strong>${esc(r.title||r.name||r.full_name||r.advertiser_name||r.setting_key||r.action||r[key])}</strong>
         <p class="subtle">${fields.slice(0,5).filter(k=>r[k]!=null).map(k=>esc(k.replaceAll('_',' '))+': '+esc(typeof r[k]==='object'?JSON.stringify(r[k]):r[k])).join(' · ')}</p>
-        <div class="formactions">${section==='Submissions'?'<button data-action="review">Review</button>':section==='Activity logs'?'':'<button data-action="edit">Edit</button>'}${['Properties','Property images'].includes(section)?'<button type="button" data-action="delete" class="danger">Delete</button>':''}</div></article>`).join(''):'<p class="notice">No records found.</p>';
+        <div class="formactions">${section==='Submissions'?'<button data-action="review">Review</button><button data-action="verifications">Verifications</button><button type="button" data-action="delete-submission" class="danger">Delete</button>':section==='Activity logs'?'':'<button data-action="edit">Edit</button>'}${['Properties','Property images'].includes(section)?'<button type="button" data-action="delete" class="danger">Delete</button>':''}</div></article>`).join(''):'<p class="notice">No records found.</p>';
       [...$('records').querySelectorAll('.record')].forEach((el,i)=>{
         el.querySelector('[data-action="review"]')?.addEventListener('click',()=>review(rows[i]));
+        el.querySelector('[data-action="verifications"]')?.addEventListener('click',()=>manageSubmissionVerifications(rows[i]));
+        el.querySelector('[data-action="delete-submission"]')?.addEventListener('click',()=>deleteSubmission(rows[i]));
         el.querySelector('[data-action="edit"]')?.addEventListener('click',()=>editRecord(section,rows[i]));
         el.querySelector('[data-action="delete"]')?.addEventListener('click',()=>deleteAdminRecord(section,rows[i]));
       });
     };
     $('record-search').oninput=draw;draw();if($('new-record'))$('new-record').onclick=()=>editRecord(section,null);
+  }
+  async function manageSubmissionVerifications(submission){
+    const types={phone:'Contact Verification',documents:'Documents Verification',physical_visit:'Physical Visit'};
+    const load=async()=>{
+      const {data,error:e}=await db.from('verification_records').select('*').eq('submission_id',submission.submission_id).order('created_at',{ascending:false});
+      if(e)throw e;
+      const rows=data||[];
+      openModal('Submission verifications',`<p class="eyebrow">${esc(submission.submission_code||submission.submission_id)}</p><h3>${esc(submission.title)}</h3><p class="subtle">Manage all three verification checks for this submission. Only records marked Verified appear as public badges.</p><div class="verification-admin-list">${Object.entries(types).map(([type,label])=>{const r=rows.find(x=>x.verification_type===type);return `<section class="record"><strong>${label}</strong><p class="subtle">Status: <b>${esc(r?.status||'Not started')}</b>${r?.verified_at?' · '+esc(new Date(r.verified_at).toLocaleString()):''}</p>${r?.notes?'<p>'+esc(r.notes)+'</p>':''}<div class="formactions">${r?`<button type="button" data-ver-status="${type}" data-status="pending">Pending</button><button type="button" data-ver-status="${type}" data-status="verified">Verified</button><button type="button" data-ver-status="${type}" data-status="rejected">Rejected</button><button type="button" class="danger" data-ver-delete="${r.verification_id}">Delete</button>`:`<button type="button" data-ver-add="${type}">Add verification</button>`}</div></section>`;}).join('')}</div><p id="verification-error" class="notice error" hidden></p>`);
+      document.querySelectorAll('[data-ver-add]').forEach(btn=>btn.onclick=()=>addSubmissionVerification(submission,btn.dataset.verAdd));
+      document.querySelectorAll('[data-ver-status]').forEach(btn=>btn.onclick=async()=>{try{const type=btn.dataset.verStatus,status=btn.dataset.status;const row=rows.find(x=>x.verification_type===type);if(!row)return;const patch={status,verified_by:status==='verified'?adminUser.id:null,verified_at:status==='verified'?new Date().toISOString():null};const result=await db.from('verification_records').update(patch).eq('verification_id',row.verification_id);if(result.error)throw result.error;await log('update','verification_records',row.verification_id);await load();}catch(err){const el=$('verification-error');if(el){el.hidden=false;el.textContent=error(err);}}});
+      document.querySelectorAll('[data-ver-delete]').forEach(btn=>btn.onclick=async()=>{if(!confirm('Delete this verification record permanently?'))return;try{const result=await db.from('verification_records').delete().eq('verification_id',btn.dataset.verDelete);if(result.error)throw result.error;await log('delete','verification_records',btn.dataset.verDelete);await load();}catch(err){const el=$('verification-error');if(el){el.hidden=false;el.textContent=error(err);}}});
+    };
+    try{await load();}catch(err){toast('Unable to load verifications: '+error(err));}
+  }
+  function addSubmissionVerification(submission,type){
+    const labels={phone:'Contact Verification',documents:'Documents Verification',physical_visit:'Physical Visit'};
+    openModal('Add '+labels[type],`<form id="verification-add-form">${select('Status','status',['pending','verified','rejected'],'pending')}${area('Admin notes','notes','','') }<p id="verification-add-error" class="notice error" hidden></p><div class="formactions"><button class="primary">Save verification</button></div></form>`);
+    $('verification-add-form').onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target),status=fd.get('status');const btn=e.target.querySelector('button.primary');btn.disabled=true;try{const result=await db.from('verification_records').insert({submission_id:submission.submission_id,verification_type:type,status,notes:fd.get('notes')||null,verified_by:status==='verified'?adminUser.id:null,verified_at:status==='verified'?new Date().toISOString():null});if(result.error)throw result.error;await log('create','verification_records',submission.submission_id);await manageSubmissionVerifications(submission);}catch(err){const el=$('verification-add-error');el.hidden=false;el.textContent=error(err);btn.disabled=false;}};
+  }
+  async function deleteSubmission(row){
+    if(!confirm('Permanently delete this submission and its verification records? Its pending uploaded photos will also be removed from Storage.'))return;
+    try{const paths=(row.photo_paths||[]).filter(Boolean);if(paths.length){const removed=await db.storage.from(cfg.pendingBucket).remove(paths);if(removed.error)throw removed.error;}const result=await db.from('submissions').delete().eq('submission_id',row.submission_id);if(result.error)throw result.error;await log('delete','submissions',row.submission_id);toast('Submission and linked verification records deleted.');await adminPage();}catch(err){toast('Delete failed: '+error(err));await adminPage();}
   }
   async function deleteAdminRecord(section,row){
     const label=section==='Properties'?(row.public_id||row.title||row.id):'this property photo';
