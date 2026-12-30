@@ -475,7 +475,7 @@
       const url=String(ad.media_url||''),marker='/storage/v1/object/public/'+cfg.publicBucket+'/',at=url.indexOf(marker);
       return at>=0?decodeURIComponent(url.slice(at+marker.length)):'';
     }).filter(Boolean));
-    const files=[...(pendingFiles||[]),...(publicFiles||[]).filter(file=>!adMediaPaths.has(file.path)&&!file.path.startsWith('media/ads/'))];
+    const files=[...(pendingFiles||[]),...(publicFiles||[]).filter(file=>!adMediaPaths.has(file.path)&&!file.path.startsWith('media/ads/')&&(!file.path.startsWith('media/')||imageRefs.has(file.path)))];
     for(const file of files){
       file.imageRows=imageRefs.get(file.path)||[];
       file.submissionRefs=submissionRefs.get(file.path)||[];
@@ -599,12 +599,13 @@
       ?'Permanently delete '+label+'? Its property photos will also be removed from Supabase Storage. Deal history and the original submission record will be retained.'
       :section==='Advertisements'?'Permanently delete advertisement '+label+' and its uploaded media?':'Permanently delete this photo and its Supabase Storage file?'))return;
     try{
+      let storageCleanupFailed=false;
       if(section==='Property images'){
         if(!row.object_path)throw Error('Storage object path is missing; deletion stopped to avoid leaving an untracked file.');
         const result=await db.from('property_images').delete().eq('image_id',row.image_id);
         if(result.error)throw result.error;
         const removed=await db.storage.from(cfg.publicBucket).remove([row.object_path]);
-        if(removed.error)console.warn('Deleted photo row; orphaned storage file needs review:',removed.error);
+        if(removed.error){storageCleanupFailed=true;console.warn('Deleted photo row; orphaned storage file needs review:',removed.error);}
       }else if(section==='Advertisements'){
         const url=String(row.media_url||'');
         const marker='/storage/v1/object/public/'+cfg.publicBucket+'/';
@@ -631,13 +632,13 @@
           const cleared=await db.from('submissions').update({photo_paths:[]}).eq('submission_id',submissionId);
           if(cleared.error)throw cleared.error;
         }
-        if(publicPaths.length){const removed=await db.storage.from(cfg.publicBucket).remove(publicPaths);if(removed.error)console.warn('Public photo cleanup needs review:',removed.error);}
+        if(publicPaths.length){const removed=await db.storage.from(cfg.publicBucket).remove(publicPaths);if(removed.error){storageCleanupFailed=true;console.warn('Public photo cleanup needs review:',removed.error);}}
         const uniquePending=[...new Set(pendingPaths)];
-        if(uniquePending.length){const removed=await db.storage.from(cfg.pendingBucket).remove(uniquePending);if(removed.error)console.warn('Pending photo cleanup needs review:',removed.error);}
+        if(uniquePending.length){const removed=await db.storage.from(cfg.pendingBucket).remove(uniquePending);if(removed.error){storageCleanupFailed=true;console.warn('Pending photo cleanup needs review:',removed.error);}}
       }else return;
       await log('delete',section==='Properties'?'properties':section==='Advertisements'?'advertisements':'property_images',section==='Properties'?row.id:section==='Advertisements'?row.ad_id:row.image_id);
       if(section==='Advertisements')await refreshHomepageAd().catch(()=>{});
-      toast(section==='Properties'?'Listing deleted; its stored photos were removed.':section==='Advertisements'?'Advertisement and uploaded media deleted.':'Photo and stored file deleted.');
+      toast(storageCleanupFailed?'Database records deleted; some Storage files remain in Unlinked Photos.':section==='Properties'?'Listing deleted; its stored photos were removed.':section==='Advertisements'?'Advertisement and uploaded media deleted.':'Photo and stored file deleted.');
       await adminPage();
     }catch(err){
       toast('Delete failed: '+error(err));
@@ -761,9 +762,11 @@
     const deletedSubmission=await db.from('submissions').delete().eq('submission_id',r.submission_id);
     if(deletedSubmission.error)throw deletedSubmission.error;
     // Database rows are removed first; a Storage failure leaves discoverable unlinked objects, not broken live listings.
-    if(publicPaths.length){const removed=await db.storage.from(cfg.publicBucket).remove(publicPaths);if(removed.error)console.warn('Public photo cleanup needs review:',removed.error);}
-    if(pendingPaths.length){const removed=await db.storage.from(cfg.pendingBucket).remove(pendingPaths);if(removed.error)console.warn('Pending photo cleanup needs review:',removed.error);}
+    let cleanupFailed=false;
+    if(publicPaths.length){const removed=await db.storage.from(cfg.publicBucket).remove(publicPaths);if(removed.error){cleanupFailed=true;console.warn('Public photo cleanup needs review:',removed.error);}}
+    if(pendingPaths.length){const removed=await db.storage.from(cfg.pendingBucket).remove(pendingPaths);if(removed.error){cleanupFailed=true;console.warn('Pending photo cleanup needs review:',removed.error);}}
     await log('delete','submissions_and_listing',r.submission_id);
+    return {cleanupFailed};
   }
   async function review(r){
     const listingState=r._listingState||'Not published';
@@ -808,8 +811,8 @@
       e.target.querySelectorAll('button').forEach(b=>b.disabled=true);
       try{
         if(action==='delete'){
-          await deleteSubmissionAndListing(r);
-          modal.close();toast('Submission, listing, linked records and photos permanently deleted.');await adminPage();return;
+          const deletion=await deleteSubmissionAndListing(r);
+          modal.close();toast(deletion.cleanupFailed?'Submission and listing deleted. Some files remain in Unlinked Photos for cleanup.':'Submission, listing, linked records and photos permanently deleted.');await adminPage();return;
         }
         let approvedPropertyId=null;
         if(action==='approve')approvedPropertyId=await publish(r);
@@ -830,7 +833,7 @@
           if(liveUpdate.error)throw liveUpdate.error;
         }
         await log(action,'submissions',r.submission_id);modal.close();
-        toast(action==='sold'?'Listing marked '+outcomeLabel+'.':action==='inactive'?'Listing marked inactive.':'Review saved');
+        toast(action==='sold'?'Listing marked '+outcomeLabel+'.':action==='inactive'?'Listing marked inactive.':action==='approve'&&r._pendingPhotoCleanupFailed?'Listing published; check Unlinked Photos for pending originals.':'Review saved');
         await adminPage();
       }catch(err){$('review-error').hidden=false;$('review-error').textContent=error(err);$('review-form').querySelectorAll('button').forEach(b=>b.disabled=false);}
     };
@@ -870,7 +873,7 @@
     if(pendingPaths.length){
       const clearPaths=await db.from('submissions').update({photo_paths:[]}).eq('submission_id',r.submission_id);if(clearPaths.error)throw clearPaths.error;
       r.photo_paths=[];
-      const cleanup=await db.storage.from(cfg.pendingBucket).remove(pendingPaths);if(cleanup.error)console.warn('Pending photo cleanup needs review:',cleanup.error);
+      const cleanup=await db.storage.from(cfg.pendingBucket).remove(pendingPaths);if(cleanup.error){r._pendingPhotoCleanupFailed=true;console.warn('Pending photo cleanup needs review:',cleanup.error);}
     }
     return p.id;
   }
@@ -941,12 +944,12 @@
     if(modal.open)modal.close();
     if(window.PLOTMARK_ADMIN_PAGE){await adminRoute();return;}
     if(hash==='admin'){location.replace('https://plotmark-admin.pages.dev/login');return;}
-    if(location.pathname.replace(/\/$/,'')==='/admin-panel'){location.replace('https://admin.plotmark.pk/login');return;}
-    if(['about','contact','privacy','terms'].includes(hash)){await Promise.all([loadSettings().catch(()=>{}),loadSponsored().catch(()=>{})]);info(hash);return;}
+    if(location.pathname.replace(/\/$/,'')==='/admin-panel'){location.replace('https://plotmark-admin.pages.dev/login');return;}
+    if(['about','contact','privacy','terms'].includes(hash)){await Promise.all([loadSettings().catch(()=>{}),loadSponsored().catch(()=>{})]);info(hash);maybeShowInstallPrompt();return;}
     if(hash==='sale')filter.type='For sale';else if(hash==='rent')filter.type='For rent';else if(hash==='home'||hash==='sell')filter.type='All properties';
     if(hash.startsWith('property/')){
       try{await Promise.all([loadListings(),loadSettings(),loadSponsored().catch(()=>{})]);}catch{}
-      if(seq===routeSeq)detail(decodeURIComponent(hash.slice(9)));return;
+      if(seq===routeSeq){detail(decodeURIComponent(hash.slice(9)));maybeShowInstallPrompt();}return;
     }
     renderHome();
     if(hash==='sell')postForm();
@@ -962,22 +965,36 @@
     }
   }
   function maybeShowInstallPrompt(){
-    if(installPromptShown||window.PLOTMARK_ADMIN_PAGE||settings.install_prompt_enabled===false)return;
+    if(installPromptShown||window.PLOTMARK_ADMIN_PAGE||settings.install_prompt_enabled===false||modal.open)return;
     if(localStorage.getItem('pm-installed')==='yes'||window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true)return;
     const snooze=Number(localStorage.getItem('pm-install-snooze-until')||0);if(Date.now()<snooze)return;
     const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
     if(!deferredInstallPrompt&&!ios)return;
     installPromptShown=true;
-    const instructions=ios?'Add PlotMark to your Home Screen for quick, app-like access. In Safari, tap Share, then “Add to Home Screen”.':'Install PlotMark for faster access and a full-screen app experience.';
-    openModal('Install PlotMark',`<p class="subtle">${esc(instructions)}</p><div class="formactions"><button class="primary" id="install-now">${deferredInstallPrompt?'Install PlotMark':'View install steps'}</button><button id="install-later">Maybe later</button></div>`);
-    $('install-later').onclick=()=>{localStorage.setItem('pm-install-snooze-until',String(Date.now()+7*24*60*60*1000));modal.close();};
+    const banner=document.createElement('section');
+    banner.className='install-banner';
+    banner.setAttribute('role','region');
+    banner.setAttribute('aria-label','Install PlotMark');
+    banner.innerHTML='<div><strong>Install PlotMark</strong><p>'+(ios?'Add PlotMark to your Home Screen for quick access.':'Install PlotMark for faster access and a full-screen app experience.')+'</p></div><div class="install-banner-actions"><button type="button" class="primary" id="install-now">'+(deferredInstallPrompt?'Install':'Install steps')+'</button><button type="button" class="secondary" id="install-later">Not now</button></div>';
+    const headerElement=app.querySelector('header');
+    if(headerElement)headerElement.insertAdjacentElement('afterend',banner);else app.prepend(banner);
+    const closeBanner=()=>{banner.remove();};
+    $('install-later').onclick=()=>{localStorage.setItem('pm-install-snooze-until',String(Date.now()+7*24*60*60*1000));closeBanner();};
     $('install-now').onclick=async()=>{
-      if(deferredInstallPrompt){const promptEvent=deferredInstallPrompt;deferredInstallPrompt=null;promptEvent.prompt();const choice=await promptEvent.userChoice;if(choice?.outcome==='accepted')localStorage.setItem('pm-installed','yes');modal.close();}
-      else{const message=ios?'In Safari, tap Share → Add to Home Screen → Add.':'Open your browser menu (⋮ or Share) and choose Install app or Add to Home Screen.';$('modal-content').querySelector('.subtle').textContent=message;$('install-now').textContent='Got it';$('install-now').onclick=()=>modal.close();}
+      if(deferredInstallPrompt){
+        const promptEvent=deferredInstallPrompt;deferredInstallPrompt=null;
+        promptEvent.prompt();const choice=await promptEvent.userChoice;
+        if(choice?.outcome==='accepted')localStorage.setItem('pm-installed','yes');
+        else localStorage.setItem('pm-install-snooze-until',String(Date.now()+7*24*60*60*1000));
+        closeBanner();
+      }else{
+        openModal('Install PlotMark','<p class="subtle">In Safari, tap Share → Add to Home Screen → Add.</p><div class="formactions"><button class="primary" id="install-steps-done">Got it</button></div>');
+        $('install-steps-done').onclick=()=>modal.close();
+      }
     };
   }
   window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstallPrompt=e;if(!installPromptShown)setTimeout(maybeShowInstallPrompt,450);});
-  window.addEventListener('appinstalled',()=>{localStorage.setItem('pm-installed','yes');deferredInstallPrompt=null;if(modal.open)modal.close();});
+  window.addEventListener('appinstalled',()=>{localStorage.setItem('pm-installed','yes');deferredInstallPrompt=null;app.querySelector('.install-banner')?.remove();if(modal.open)modal.close();});
   db.auth.onAuthStateChange((event)=>{
     if(event==='PASSWORD_RECOVERY'||(recoveryMode&&event==='SIGNED_IN')){
       recoveryMode=true;setTimeout(passwordRecovery,0);
