@@ -308,7 +308,7 @@
   }
   async function postForm(submissionType=types[0]){
     await loadSettings().catch(()=>{});
-    const sellerCommissionRate=policy().seller_enabled?Number(policy().seller)||0:0;
+    const sellerPolicy=policy(),sellerCommissionRate=sellerPolicy.seller_enabled?Number(sellerPolicy.seller)||0:0,sellerCommissionRequired=!!sellerPolicy.seller_enabled&&sellerCommissionRate>0;
     openModal(submissionType===types[1]?'Submit Property for Rent':submissionType===types[0]?'Submit Property for Sale':'Post a property',`<p class="subtle">Aapki bheji gayi property ki tafseelat pehle PlotMark ki team jaanchay gi. Manzoori ke baad hi yeh property public listing mein shamil ki jayegi.</p>
       <form id="post-form"><div class="formgrid" style="margin-top:14px">
       ${select('Submission type','submission_type',types,submissionType)}
@@ -336,14 +336,14 @@
       <label class="field"><span>Photos (up to 3 · max 10 MB each · auto-compressed)</span><input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
       </div><p id="post-error" hidden class="notice error"></p><div class="formactions"><button class="primary">Submit for review</button></div></form>`);
     const form=$('post-form');
-    const refresh=()=>{const f=form.elements;const t=f.submission_type.value;f.category.innerHTML=opts(t===types[1]?categories.filter(c=>c!=='Plot'):categories,f.category.value);f.asking_price.required=f.price_mode.value!=='Contact for Price';const sale=t===types[0];$('seller-agreement-wrap').hidden=!sale;f.seller_commission_agreed.required=sale;if(!sale)f.seller_commission_agreed.checked=false;const residential=['House','Flat','Residential'].includes(f.category.value),bathroomAllowed=f.category.value!=='Plot';$('bedroom-field').hidden=!residential;$('bathroom-field').hidden=!bathroomAllowed;if(!residential)f.bedrooms.value='';if(!bathroomAllowed)f.bathrooms.value='';};
+    const refresh=()=>{const f=form.elements;const t=f.submission_type.value;f.category.innerHTML=opts(t===types[1]?categories.filter(c=>c!=='Plot'):categories,f.category.value);f.asking_price.required=f.price_mode.value!=='Contact for Price';const sale=t===types[0],requireSellerAgreement=sale&&sellerCommissionRequired;$('seller-agreement-wrap').hidden=!requireSellerAgreement;f.seller_commission_agreed.required=requireSellerAgreement;if(!requireSellerAgreement)f.seller_commission_agreed.checked=false;const residential=['House','Flat','Residential'].includes(f.category.value),bathroomAllowed=f.category.value!=='Plot';$('bedroom-field').hidden=!residential;$('bathroom-field').hidden=!bathroomAllowed;if(!residential)f.bedrooms.value='';if(!bathroomAllowed)f.bathrooms.value='';};
     form.elements.submission_type.onchange=refresh;form.elements.price_mode.onchange=refresh;form.elements.category.onchange=refresh;refresh();
     form.onsubmit=async e=>{
       e.preventDefault();const btn=form.querySelector('button');btn.disabled=true;const f=new FormData(form);
       const files=[...form.elements.photos.files];const id=crypto.randomUUID();const paths=[];
       try{
         const isSale=f.get('submission_type')===types[0];
-        if(isSale&&!f.get('seller_commission_agreed'))throw Error('Property Sale submit karne ke liye Seller Commission Agreement par razamandi dena zaroori hai.');
+        if(isSale&&sellerCommissionRequired&&!f.get('seller_commission_agreed'))throw Error('Property Sale submit karne ke liye Seller Commission Agreement par razamandi dena zaroori hai.');
         if(f.get('price_mode')!=='Contact for Price'&&!(Number(f.get('asking_price'))>0))throw Error('Exact ya Negotiable price ke liye PKR amount zero se zyada enter karein.');
         const ownerPhone=String(f.get('owner_phone')||'').trim(),phoneDigits=ownerPhone.replace(/\D/g,'');
         if(phoneDigits.length<7||phoneDigits.length>15)throw Error('Owner / landlord ka valid phone number enter karein.');
@@ -354,7 +354,7 @@
           const path='pending/'+id+'/'+crypto.randomUUID()+'.'+(compressed.type==='image/webp'?'webp':'jpg');
           const {error}=await db.storage.from(cfg.pendingBucket).upload(path,compressed,{contentType:compressed.type});if(error)throw error;paths.push(path);
         }
-        const row={submission_id:id,submission_code:'SUB-'+id.slice(0,8).toUpperCase(),submission_type:dbType(f.get('submission_type')),seller_commission_agreed:isSale,seller_commission_rate:isSale?sellerCommissionRate:0,seller_commission_agreed_at:isSale?new Date().toISOString():null,category:f.get('category'),title:f.get('title').trim(),city:'Shahdadpur',neighborhood:f.get('neighborhood').trim(),address:f.get('address'),area_value:Number(f.get('area')),area_unit:f.get('area_unit'),asking_price:f.get('asking_price')?Number(f.get('asking_price')):null,price_mode:f.get('price_mode'),description:f.get('description'),bedrooms:f.get('bedrooms')?Number(f.get('bedrooms')):null,bathrooms:f.get('bathrooms')?Number(f.get('bathrooms')):null,owner_name:f.get('owner_name'),owner_phone:f.get('owner_phone'),submitter_role:f.get('submitter_role'),utilities:f.getAll('utilities'),photo_paths:paths,status:'pending'};
+        const row={submission_id:id,submission_code:'SUB-'+id.slice(0,8).toUpperCase(),submission_type:dbType(f.get('submission_type')),seller_commission_agreed:isSale&&sellerCommissionRequired,seller_commission_rate:isSale&&sellerCommissionRequired?sellerCommissionRate:0,seller_commission_agreed_at:isSale&&sellerCommissionRequired?new Date().toISOString():null,category:f.get('category'),title:f.get('title').trim(),city:'Shahdadpur',neighborhood:f.get('neighborhood').trim(),address:f.get('address'),area_value:Number(f.get('area')),area_unit:f.get('area_unit'),asking_price:f.get('asking_price')?Number(f.get('asking_price')):null,price_mode:f.get('price_mode'),description:f.get('description'),bedrooms:f.get('bedrooms')?Number(f.get('bedrooms')):null,bathrooms:f.get('bathrooms')?Number(f.get('bathrooms')):null,owner_name:f.get('owner_name'),owner_phone:f.get('owner_phone'),submitter_role:f.get('submitter_role'),utilities:f.getAll('utilities'),photo_paths:paths,status:'pending'};
         const {error}=await db.from('submissions').insert(row);if(error)throw error;
         modal.close();toast('Submission received · '+row.submission_code);
       }catch(e){
