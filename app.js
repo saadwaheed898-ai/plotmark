@@ -590,7 +590,7 @@
       <p>${esc(r.description)}</p><p class="notice">Private contact · ${esc(r.owner_name)} · ${esc(r.owner_phone)}<br>${esc(r.address)}</p>
       ${r.submission_type==='Sale'?'<p class="notice">Seller Commission Agreement: <strong>'+(r.seller_commission_agreed?'Agreed · 1%':'Not agreed')+'</strong>'+(r.seller_commission_agreed_at?' · '+esc(new Date(r.seller_commission_agreed_at).toLocaleString()):'')+'</p>':''}
       <div id="review-images" class="row"></div><form id="review-form">${area('Admin notes','admin_notes',r.admin_notes)}
-      <p id="review-error" class="notice error" hidden></p><div class="formactions"><button class="primary" value="approve" ${r.status==='approved'?'disabled':''}>Approve & publish</button><button value="reject">Reject</button></div></form>`);
+      <p id="review-error" class="notice error" hidden></p><div class="formactions"><button class="primary" value="approve" ${r.status==='approved'?'disabled':''}>Approve & publish</button><button value="reject" ${r.status==='approved'?'disabled':''}>Reject</button></div></form>`);
     for(const path of (r.photo_paths||[]).slice(0,3)){
       const {data}=await db.storage.from(cfg.pendingBucket).createSignedUrl(path,600);
       if(data&&$('review-images')){const img=document.createElement('img');img.src=data.signedUrl;img.alt='Submission photo';img.style.cssText='width:110px;height:80px;object-fit:cover;border-radius:8px';$('review-images').append(img);}
