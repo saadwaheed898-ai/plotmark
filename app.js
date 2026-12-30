@@ -15,6 +15,8 @@
   const logo=`<img class="brand-symbol" src="./plotmark-symbol.svg" alt="PlotMark logo" width="48" height="48">`;
   let filter={type:'All properties',area:'',category:'',id:'',sort:'Recent'}, listings=[], settings={};
   let adminUser=null, adminSection='Overview', adminRows=[], routeSeq=0, toastTimer, sponsored=null, deferredInstallPrompt=null, installPromptShown=false;
+  const publicCatalogueCacheKey='pm-public-catalogue-v1';
+  let offlineCatalogue=false,catalogueCachedAt=null;
   let recoveryMode=location.hash.includes('type=recovery')||location.hash.includes('access_token=')||new URLSearchParams(location.search).get('type')==='recovery'||(new URLSearchParams(location.search).get('type')==='recovery'&&new URLSearchParams(location.search).has('token_hash'));
   const types=['Property for Sale','Property for Rent'];
   let categories=['Plot','House','Flat','Shop','Office','Residential','Commercial'];
@@ -103,6 +105,23 @@
         p.verifications=(verificationResult.data||[]).filter(v=>v.property_id===p.id).map(v=>v.verification_type);
       }
     }
+    offlineCatalogue=false;catalogueCachedAt=null;
+    try{
+      const snapshot={savedAt:new Date().toISOString(),listings:listings.slice(0,200)};
+      const serialized=JSON.stringify(snapshot);
+      if(serialized.length<=4*1024*1024)localStorage.setItem(publicCatalogueCacheKey,serialized);
+    }catch(cacheError){console.warn('Public catalogue cache was not updated:',cacheError);}
+  }
+  function restorePublicCatalogue(){
+    try{
+      const snapshot=JSON.parse(localStorage.getItem(publicCatalogueCacheKey)||'null');
+      if(!snapshot||!Array.isArray(snapshot.listings))return false;
+      listings=snapshot.listings;offlineCatalogue=true;catalogueCachedAt=snapshot.savedAt||null;return true;
+    }catch{return false;}
+  }
+  function offlineCatalogueNotice(){
+    const when=catalogueCachedAt?new Date(catalogueCachedAt).toLocaleString():'an earlier visit';
+    return '<div class="notice" role="status">You are offline. Showing the last saved public listings from '+esc(when)+'. Prices and availability may have changed; contact PlotMark to confirm.</div>';
   }
   function isResidential(p){return ['House','Flat','Residential'].includes(String(p?.category||p?.type||'').trim());}
   function utilityBadges(p){
@@ -168,7 +187,7 @@
     const tabs=['All properties','For sale','For rent'];
     const cp=policy();
     app.innerHTML=header()+`<section class="hero"><div class="container"><h1>Apni Pasand Ki<br><em>Property Talaash Karein</em></h1><p>Shahdadpur mein ghar, plots aur kiraye ki properties dekhein. PlotMark ki team har listing ko review karne ke baad public ke liye publish karti hai.</p><div class="trust"><span>Admin ki jaanch ke baad listings</span><span>Aapki zaati rabta maloomat mehfooz</span><span>Property Sale par sirf Seller se ${cp.seller_enabled?Number(cp.seller)||0:0}% commission</span></div></div></section>
-      <div class="container"><section class="searchbox"><div class="searchtop"><div><div class="eyebrow">Property search</div><h2>Explore the market</h2></div>
+      <div class="container">'+(offlineCatalogue?offlineCatalogueNotice():'')+'<section class="searchbox"><div class="searchtop"><div><div class="eyebrow">Property search</div><h2>Explore the market</h2></div>
       <div class="tabs">${tabs.map(t=>`<button data-tab="${t}" class="${filter.type===t?'active':''}">${t}</button>`).join('')}</div></div>
       <form id="search" class="searchfields">${select('Area in Shahdadpur','area',['All areas',...Array.from(new Set([...cityAreas,...listings.map(p=>p.neighborhood).filter(Boolean)]))],filter.area||'All areas')}
       ${select('Property type','category',['All types',...categoriesFor()],filter.category||'All types')}
@@ -221,7 +240,7 @@
     const facts=[['Property type',p.category||p.type||'—'],['Purpose',displayType(p.submission_type||p.purpose)],['Location',[p.neighborhood,p.city].filter(Boolean).join(', ')||'—']];
     const featureChips='<div class="property-features detail-feature-chips">'+(p.area?'<span>📐 '+esc(p.area)+' '+esc(p.area_unit||'')+'</span>':'')+(isResidential(p)&&Number(p.bedrooms)>0?'<span>🛏️ '+esc(p.bedrooms)+' Beds</span>':'')+(isResidential(p)&&Number(p.bathrooms)>0?'<span>🚿 '+esc(p.bathrooms)+' Baths</span>':'')+utilityBadges(p)+'</div>';
     const gallery=images.length?'<div class="detail-gallery" data-gallery><div class="gallery-viewport"><div class="gallery-track">'+images.map((u,i)=>'<div class="gallery-slide"><img src="'+esc(u)+'" alt="'+esc(p.title)+' — photo '+(i+1)+'" draggable="false"></div>').join('')+'</div></div>'+(images.length>1?'<button class="gallery-arrow gallery-prev" type="button" data-gallery-prev aria-label="Previous photo">‹</button><button class="gallery-arrow gallery-next" type="button" data-gallery-next aria-label="Next photo">›</button><div class="gallery-dots">'+images.map((u,i)=>'<button type="button" class="gallery-dot '+(i===0?'active':'')+'" data-gallery-dot="'+i+'" aria-label="Show photo '+(i+1)+'" aria-current="'+(i===0?'true':'false')+'"></button>').join('')+'</div>':'')+'<span class="gallery-count"><span data-gallery-current>1</span> / '+images.length+'</span></div>':'<div class="detail-gallery detail-no-photo"><div class="placeholder">⌂</div><span>No photos available</span></div>';
-    app.innerHTML=header()+'<main class="container detail-page"><nav class="detail-breadcrumb"><a href="#home">← Back to properties</a><span>Property ID: <strong>'+esc(p.public_id||'—')+'</strong></span></nav>'+gallery+adBlock()+
+    app.innerHTML=header()+'<main class="container detail-page">'+(offlineCatalogue?offlineCatalogueNotice():'')+'<nav class="detail-breadcrumb"><a href="#home">← Back to properties</a><span>Property ID: <strong>'+esc(p.public_id||'—')+'</strong></span></nav>'+gallery+adBlock()+
       '<section class="detail-heading"><div class="detail-tags"><span class="pill">'+esc(displayType(p.submission_type||p.purpose))+'</span></div><div class="verification-badges detail-verification-badges">'+verificationBadges(p)+'</div><h1>'+esc(p.title)+'</h1><p class="detail-location">⌖ '+esc([p.neighborhood,p.city].filter(Boolean).join(', ')||'Shahdadpur')+'</p></section>'+
       '<div class="detail-layout"><div class="detail-main"><section class="detail-price-panel"><div><span class="eyebrow">'+(p.submission_type==='Rent'?'Monthly rent':'Asking price')+'</span><div class="detail-price">'+esc(price(p))+'</div>'+(pricePerSqFt(p)?'<p class="per-sqft">'+esc(pricePerSqFt(p))+'</p>':'')+'</div><button type="button" class="detail-save" id="detail-save">'+(savedIds().includes(p.id)?'♥ Saved':'♡ Save property')+'</button></section>'+
       '<section class="detail-section"><div class="eyebrow">At a glance</div><h2>Property overview</h2>'+featureChips+'<div class="detail-facts">'+facts.map(([label,value])=>'<div class="detail-fact"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong></div>').join('')+'</div></section>'+
@@ -990,7 +1009,7 @@
     if(['about','contact','privacy','terms'].includes(hash)){await Promise.all([loadSettings().catch(()=>{}),loadSponsored().catch(()=>{})]);info(hash);maybeShowInstallPrompt();return;}
     if(hash==='sale')filter.type='For sale';else if(hash==='rent')filter.type='For rent';else if(hash==='home'||hash==='sell')filter.type='All properties';
     if(hash.startsWith('property/')){
-      try{await Promise.all([loadListings(),loadSettings(),loadSponsored().catch(()=>{})]);}catch{}
+      try{await Promise.all([loadListings(),loadSettings(),loadSponsored().catch(()=>{})]);}catch{restorePublicCatalogue();}
       if(seq===routeSeq){detail(decodeURIComponent(hash.slice(9)));maybeShowInstallPrompt();}return;
     }
     renderHome();
@@ -998,12 +1017,18 @@
     try{await loadSettings().catch(()=>{});if(seq===routeSeq)maybeShowInstallPrompt();await loadSponsored().catch(()=>{});await loadListings();if(seq===routeSeq)renderHome();}
     catch(e){
       if(seq!==routeSeq)return;
-      try{
-        const snapshot=await fetch('./catalogue.json').then(r=>r.json());
-        listings=Array.isArray(snapshot)?snapshot:[];
+      if(restorePublicCatalogue()){
         renderHome();
-        $('results').insertAdjacentHTML('afterbegin','<div class="notice">Live catalogue is currently unavailable. Showing the last published catalogue.</div>');
-      }catch{$('results').innerHTML='<div class="notice error">Marketplace data could not be loaded. Please try again.</div>';}
+        $('results').insertAdjacentHTML('afterbegin',offlineCatalogueNotice());
+      }else{
+        try{
+          const snapshot=await fetch('./catalogue.json').then(r=>r.json());
+          listings=Array.isArray(snapshot)?snapshot:[];
+          renderHome();
+          if(listings.length)$('results').insertAdjacentHTML('afterbegin','<div class="notice">Live catalogue is unavailable. Showing the static published catalogue.</div>');
+          else $('results').innerHTML='<div class="notice error">Live property listings could not be loaded. Please check your connection and try again.</div>';
+        }catch{$('results').innerHTML='<div class="notice error">Marketplace data could not be loaded. Please check your connection and try again.</div>';}
+      }
     }
   }
   function maybeShowInstallPrompt(){
