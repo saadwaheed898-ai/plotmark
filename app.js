@@ -181,7 +181,7 @@
     if(Number(p.bedrooms)>0)facts.push(['Bedrooms',p.bedrooms]);
     if(Number(p.bathrooms)>0)facts.push(['Bathrooms',p.bathrooms]);
     const featureChips='<div class="property-features detail-feature-chips">'+(p.area?'<span>📐 '+esc(p.area)+' '+esc(p.area_unit||'')+'</span>':'')+(Number(p.bedrooms)>0?'<span>🛏️ '+esc(p.bedrooms)+' Beds</span>':'')+(Number(p.bathrooms)>0?'<span>🚿 '+esc(p.bathrooms)+' Baths</span>':'')+'</div>';
-    const gallery=images.length?'<div class="detail-gallery '+(images.length>1?'has-thumbs':'')+'"><button class="gallery-main" type="button" data-photo="'+esc(images[0])+'" aria-label="Open main property photo"><img src="'+esc(images[0])+'" alt="'+esc(p.title)+' — main photo"></button>'+(images.length>1?'<div class="gallery-thumbs">'+images.slice(1).map((u,i)=>'<button type="button" data-photo="'+esc(u)+'" aria-label="Open property photo '+(i+2)+'"><img src="'+esc(u)+'" alt="Property photo '+(i+2)+'"></button>').join('')+'</div>':'')+'<span class="gallery-count">'+images.length+' photo'+(images.length===1?'':'s')+'</span></div>':'<div class="detail-gallery detail-no-photo"><div class="placeholder">⌂</div><span>No photos available</span></div>';
+    const gallery=images.length?'<div class="detail-gallery" data-gallery><div class="gallery-viewport"><div class="gallery-track">'+images.map((u,i)=>'<div class="gallery-slide"><img src="'+esc(u)+'" alt="'+esc(p.title)+' — photo '+(i+1)+'" draggable="false"></div>').join('')+'</div></div>'+(images.length>1?'<button class="gallery-arrow gallery-prev" type="button" data-gallery-prev aria-label="Previous photo">‹</button><button class="gallery-arrow gallery-next" type="button" data-gallery-next aria-label="Next photo">›</button><div class="gallery-dots">'+images.map((u,i)=>'<button type="button" class="gallery-dot '+(i===0?'active':'')+'" data-gallery-dot="'+i+'" aria-label="Show photo '+(i+1)+'" aria-current="'+(i===0?'true':'false')+'"></button>').join('')+'</div>':'')+'<span class="gallery-count"><span data-gallery-current>1</span> / '+images.length+'</span></div>':'<div class="detail-gallery detail-no-photo"><div class="placeholder">⌂</div><span>No photos available</span></div>';
     app.innerHTML=header()+'<main class="container detail-page"><nav class="detail-breadcrumb"><a href="#home">← Back to properties</a><span>Property ID: <strong>'+esc(p.public_id||'—')+'</strong></span></nav>'+gallery+
       '<section class="detail-heading"><div class="detail-tags"><span class="pill">'+esc(displayType(p.submission_type||p.purpose))+'</span></div><div class="verification-badges detail-verification-badges">'+verificationBadges(p)+'</div><h1>'+esc(p.title)+'</h1><p class="detail-location">⌖ '+esc([p.neighborhood,p.city].filter(Boolean).join(', ')||'Shahdadpur')+'</p></section>'+
       '<div class="detail-layout"><div class="detail-main"><section class="detail-price-panel"><div><span class="eyebrow">'+(p.submission_type==='Rent'?'Monthly rent':'Asking price')+'</span><div class="detail-price">'+esc(price(p))+'</div>'+(pricePerSqFt(p)?'<p class="per-sqft">'+esc(pricePerSqFt(p))+'</p>':'')+'</div><button type="button" class="detail-save" id="detail-save">'+(savedIds().includes(p.id)?'♥ Saved':'♡ Save property')+'</button></section>'+
@@ -196,7 +196,27 @@
     $('wa').onclick=()=>whatsapp(p);
     $('detail-save').onclick=()=>{toggleSave(id);$('detail-save').textContent=savedIds().includes(id)?'♥ Saved':'♡ Save property';};
     $('copy-property-id').onclick=async()=>{try{await navigator.clipboard.writeText(p.public_id||'');toast('Property ID copied');}catch{toast('Copy is not available in this browser.');}};
-    app.querySelectorAll('[data-photo]').forEach(btn=>btn.onclick=()=>window.open(btn.dataset.photo,'_blank','noopener'));
+    if(images.length){
+      const galleryEl=app.querySelector('[data-gallery]');
+      const track=galleryEl.querySelector('.gallery-track');
+      const current=galleryEl.querySelector('[data-gallery-current]');
+      const dots=[...galleryEl.querySelectorAll('[data-gallery-dot]')];
+      let activePhoto=0,startX=0,startY=0;
+      const showPhoto=(index)=>{
+        activePhoto=(index+images.length)%images.length;
+        track.style.transform='translate3d(-'+(activePhoto*100)+'%,0,0)';
+        current.textContent=String(activePhoto+1);
+        dots.forEach((dot,i)=>{dot.classList.toggle('active',i===activePhoto);dot.setAttribute('aria-current',i===activePhoto?'true':'false');});
+      };
+      galleryEl.querySelector('[data-gallery-prev]')?.addEventListener('click',()=>showPhoto(activePhoto-1));
+      galleryEl.querySelector('[data-gallery-next]')?.addEventListener('click',()=>showPhoto(activePhoto+1));
+      dots.forEach(dot=>dot.addEventListener('click',()=>showPhoto(Number(dot.dataset.galleryDot))));
+      const viewport=galleryEl.querySelector('.gallery-viewport');
+      viewport.addEventListener('pointerdown',e=>{startX=e.clientX;startY=e.clientY;});
+      viewport.addEventListener('pointerup',e=>{const dx=e.clientX-startX,dy=e.clientY-startY;if(Math.abs(dx)>42&&Math.abs(dx)>Math.abs(dy)*1.2)showPhoto(activePhoto+(dx<0?1:-1));});
+      viewport.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')showPhoto(activePhoto-1);if(e.key==='ArrowRight')showPhoto(activePhoto+1);});
+      viewport.tabIndex=0;
+    }
   }
   function postForm(submissionType=types[0]){
     openModal(submissionType===types[1]?'Submit Property for Rent':submissionType===types[0]?'Submit Property for Sale':'Post a property',`<p class="subtle">Aapki bheji gayi property ki tafseelat pehle PlotMark ki team jaanchay gi. Manzoori ke baad hi yeh property public listing mein shamil ki jayegi.</p>
