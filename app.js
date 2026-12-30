@@ -976,6 +976,7 @@
           ['Documents Ki Hifazat','Verification ke liye diye gaye documents ko public listing ka hissa nahi banaya jata.'],
           ['Maloomat Ki Hifazat','PlotMark munasib ehtiyati iqdamat ke zariye di gayi maloomat ko ghair-mutaliqa rasai ya ghalat istemaal se bachane ki koshish karta hai. Internet par data transfer ya storage ki mukammal security ki guarantee nahi di ja sakti.'],
           ['Correction Ya Deletion Ki Darkhwast','Aap apni di hui maloomat mein correction ya deletion ki darkhwast PlotMark team ko bhej sakte hain. Darkhwast ka jaiza le kar munasib karwai ki jayegi; kuch records zaroori operational ya qanooni wajah se mehfooz rakhne par sakte hain.'],
+          ['Device Storage Aur Offline Access','PlotMark saved properties, app install preferences aur offline access ke liye public listing details aur property photos aapke browser ya device par locally store kar sakta hai. Yeh local public data PlotMark ko aapki personal activity ke taur par upload nahi hota. Aap browser ya app storage clear kar ke isay remove kar sakte hain.'],
           ['Policy Mein Tabdeeli','PlotMark zaroorat ke mutabiq is policy ko update kar sakta hai. Nayi policy isi page par publish ki jayegi.'],
           ['Aakhri Tareekh-e-Tajdeed','30 December 2026']
         ]
