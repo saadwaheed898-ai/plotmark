@@ -35,16 +35,329 @@
   }
   function footer(){return `<footer class="footer"><div class="container footer-inner"><div class="footer-top"><span>© PlotMark · Shahdadpur</span></div><div class="footer-links"><button type="button" id="share-app" class="share-footer">↗ Share PlotMark</button><a href="#saved">Saved properties</a><a href="#about">About</a><a href="#contact">Contact</a><a href="#privacy">Privacy</a><a href="#terms">Terms</a></div></div></footer>`;}
   async function shareApp(){
-    const shareData={title:'PlotMark Properties',text:'Explore property for sale and rent in Shahdadpur on PlotMark.',url:publicUrl};
+    try{
+      if(navigator.share){await navigator.share({url:publicUrl});return;}
+      if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(publicUrl);toast('App URL copied.');return;}
+      const input=document.createElement('textarea');
+      input.value=publicUrl;input.setAttribute('readonly','');input.style.position='fixed';input.style.opacity='0';
+      document.body.append(input);input.select();
+      const copied=document.execCommand('copy');input.remove();
+      if(copied)toast('App URL copied.');
+      else prompt('',publicUrl);
+    }catch(e){if(e?.name!=='AbortError')toast('Unable to share app URL.');}
+  }
+  function bindHeader(){if($('post'))$('post').onclick=()=>postForm(types[0]);if($('share-app'))$('share-app').onclick=shareApp;document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{const action=b.dataset.nav;if(action==='sell')postForm(types[0]);else if(action==='rent')postForm(types[1]);else if(action==='buy')showBuyContact();});if($('signout'))$('signout').onclick=async()=>{await db.auth.signOut();adminUser=null;route();};}
+  function showBuyContact(){
+    const phone=String(settings.contact_phone||'').trim(),email=String(settings.contact_email||'').trim(),wa=String(settings.whatsapp_number||'').replace(/\D/g,'');
+    const message=encodeURIComponent('Assalam-o-Alaikum, I am interested in buying a property in Shahdadpur. Please guide me.');
+    const contact=wa?'<a class="primary" style="display:inline-block;text-decoration:none;padding:12px 16px;border-radius:10px" href="https://wa.me/'+esc(wa)+'?text='+message+'" target="_blank" rel="noopener">Contact on WhatsApp</a>':'<p class="notice">WhatsApp contact is not available yet. Please use the contact details below.</p>';
+    openModal('Buy a property',`<p class="subtle">Looking to buy in Shahdadpur? Contact PlotMark and our team will help you find suitable properties.</p><div style="display:grid;gap:12px;margin-top:16px">${contact}${phone?'<p><strong>Phone:</strong> '+esc(phone)+'</p>':''}${email?'<p><strong>Email:</strong> <a href="mailto:'+esc(email)+'">'+esc(email)+'</a></p>':''}${!phone&&!email&&!wa?'<p class="notice">PlotMark contact details are being configured. Please check back shortly.</p>':''}</div>`);
+  }
+  function openModal(title,html){
+    content.innerHTML=`<div class="modalhead"><h2>${esc(title)}</h2><button id="close-modal" aria-label="Close">✕</button></div>${html}`;
+    $('close-modal').onclick=()=>modal.close();if(!modal.open)modal.showModal();
+  }
+  function savedIds(){try{return JSON.parse(localStorage.getItem('pm-saved')||'[]')}catch{return []}}
+  function toggleSave(id){const ids=savedIds();localStorage.setItem('pm-saved',JSON.stringify(ids.includes(id)?ids.filter(v=>v!==id):[...ids,id]));renderCards();}
+  async function loadSettings(){
+    const {data,error:settingsError}=await db.from('website_settings').select('setting_key,setting_value');
+    if(settingsError||!data){
+      if(!window.PLOTMARK_ADMIN_PAGE){
+        try{
+          const cached=JSON.parse(localStorage.getItem(publicSettingsCacheKey)||'null');
+          if(cached&&typeof cached==='object'){settings=cached;if(Array.isArray(settings.city_areas))cityAreas=settings.city_areas;return;}
+        }catch{}
+      }
+      if(settingsError)throw settingsError;
+      return;
+    }
+    settings=Object.fromEntries(data.map(r=>[r.setting_key,r.setting_value]));
+    if(Array.isArray(settings.city_areas))cityAreas=settings.city_areas;
+    if(!window.PLOTMARK_ADMIN_PAGE){
+      try{localStorage.setItem(publicSettingsCacheKey,JSON.stringify(settings));}
+      catch(cacheError){console.warn('Public settings cache was not updated:',cacheError);}
+    }
+  }
+  function policy(){return {...defaultPolicy,seller_enabled:true,buyer_enabled:false,landlord_enabled:false,tenant_enabled:false,...(settings.commission_policy||{})};}
+  async function loadSponsored(){
+    const now=new Date().toISOString();
+    const {data}=await db.from('advertisements').select('title,media_type,media_url,starts_at,ends_at')
+      .eq('status','active').lte('starts_at',now).gte('ends_at',now).order('created_at',{ascending:false}).limit(1);
+    sponsored=data?.[0]||null;
+  }
+  function adBlock(){
+    if(!sponsored?.media_url)return '';
+    const a=sponsored;
+    return `<section class="sponsored" aria-label="Sponsored advertisement">
+      <div class="sponsor-head"><span class="eyebrow">Sponsored</span><strong>${esc(a.title||'Featured advertisement')}</strong></div>
+      ${a.media_type==='image'?`<img src="${esc(a.media_url)}" alt="${esc(a.title||'Sponsored advertisement')}">`:
+        `<video controls playsinline preload="metadata" src="${esc(a.media_url)}"></video>`}</section>`;
+  }
+  async function refreshHomepageAd(){
+    const {data,error:e}=await db.from('advertisements').select('title,media_type,media_url,starts_at,ends_at')
+      .eq('status','active').order('created_at',{ascending:false}).limit(1);
+    if(e)throw e;
+    const result=await db.from('website_settings').upsert({setting_key:'homepage_ad',setting_value:data?.[0]||{}},{onConflict:'setting_key'});
+    if(result.error)throw result.error;
+  }
+  async function loadListings(){
+    const {data,error:e}=await db.from('properties').select('id,public_id,title,city,type,purpose,price,area,status,category,neighborhood,description,price_mode,price_label,area_unit,bedrooms,bathrooms,published_at,created_at').eq('approval_status','approved').eq('is_active',true).in('submission_type',['Sale','Rent']).order('created_at',{ascending:false});
+    if(e)throw e;listings=data||[];
+    if(listings.length){
+      const ids=listings.map(p=>p.id);
+      const [imageResult,featureResult,verificationResult]=await Promise.all([
+        db.from('property_images').select('property_id,image_url,is_cover,sort_order').in('property_id',ids).order('sort_order'),
+        db.from('property_features').select('property_id,feature_name,feature_value').in('property_id',ids),
+        db.from('public_property_verifications').select('property_id,verification_type').in('property_id',ids)
+      ]);
+      if(imageResult.error)throw imageResult.error;
+      if(featureResult.error)throw featureResult.error;
+      if(verificationResult.error)throw verificationResult.error;
+      for(const p of listings){
+        const imgs=(imageResult.data||[]).filter(i=>i.property_id===p.id&&i.image_url);
+        p.images=imgs.sort((a,b)=>Number(b.is_cover)-Number(a.is_cover)).map(i=>i.image_url);
+        p.utilities=(featureResult.data||[]).filter(f=>f.property_id===p.id&&['Electricity','Gas','Water'].includes(f.feature_name)&&!['no','false','unavailable','not available'].includes(String(f.feature_value||'').trim().toLowerCase())).map(f=>f.feature_name);
+        p.verifications=(verificationResult.data||[]).filter(v=>v.property_id===p.id).map(v=>v.verification_type);
+      }
+    }
+    offlineCatalogue=false;catalogueCachedAt=null;
+    try{
+      const snapshot={savedAt:new Date().toISOString(),listings:listings.slice(0,200)};
+      const serialized=JSON.stringify(snapshot);
+      if(serialized.length<=1500*1024)localStorage.setItem(publicCatalogueCacheKey,serialized);
+    }catch(cacheError){console.warn('Public catalogue cache was not updated:',cacheError);}
+  }
+  function restorePublicCatalogue(){
+    try{
+      const snapshot=JSON.parse(localStorage.getItem(publicCatalogueCacheKey)||'null');
+      if(!snapshot||!Array.isArray(snapshot.listings))return false;
+      listings=snapshot.listings;offlineCatalogue=true;catalogueCachedAt=snapshot.savedAt||null;return true;
+    }catch{return false;}
+  }
+  function offlineCatalogueNotice(){
+    const when=catalogueCachedAt?new Date(catalogueCachedAt).toLocaleString():'an earlier visit';
+    return '<div class="notice" role="status">You are offline. Showing up to 200 of the most recently saved public listings from '+esc(when)+'. Prices and availability may have changed; contact PlotMark to confirm.</div>';
+  }
+  function isResidential(p){return ['House','Flat','Residential'].includes(String(p?.category||p?.type||'').trim());}
+  function canShowBathrooms(p){return String(p?.category||p?.type||'').trim()!=='Plot';}
+  function utilityBadges(p){
+    const labels={Electricity:'⚡ Electricity',Gas:'🔥 Gas',Water:'💧 Water'};
+    return (p.utilities||[]).filter((v,i,a)=>a.indexOf(v)===i&&labels[v]).map(v=>'<span>'+labels[v]+'</span>').join('');
+  }
+  async function compressPropertyPhoto(file){
+    const maxBytes=800*1024,maxDimension=1920;
+    let image=null,cleanup=()=>{};
+    if(typeof createImageBitmap==='function'){
+      try{image=await createImageBitmap(file);cleanup=()=>image.close?.();}catch{}
+    }
+    if(!image){
+      const objectUrl=URL.createObjectURL(file);
       try{
-        // Validate every database constraint before uploading any photo to Storage.
+        image=await new Promise((resolve,reject)=>{
+          const img=new Image();
+          img.onload=()=>resolve(img);
+          img.onerror=()=>reject(Error('This photo could not be opened. Please choose another image.'));
+          img.src=objectUrl;
+        });
+        cleanup=()=>URL.revokeObjectURL(objectUrl);
+      }catch(err){URL.revokeObjectURL(objectUrl);throw err;}
+    }
+    try{
+      let width=Math.max(1,Math.round(image.width*Math.min(1,maxDimension/Math.max(image.width,image.height))));
+      let height=Math.max(1,Math.round(image.height*Math.min(1,maxDimension/Math.max(image.width,image.height))));
+      let mime='image/webp';
+      const encode=(canvas,type,quality)=>new Promise(resolve=>canvas.toBlob(resolve,type,quality));
+      for(let attempt=0;attempt<6;attempt++){
+        const canvas=document.createElement('canvas');
+        canvas.width=width;canvas.height=height;
+        const ctx=canvas.getContext('2d',{alpha:false});
+        if(!ctx)throw Error('Photo compression is not supported by this browser.');
+        ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height);ctx.drawImage(image,0,0,width,height);
+        let blob=await encode(canvas,'image/webp',0.86);
+        if(!blob||blob.type!=='image/webp'){mime='image/jpeg';}
+        for(const quality of [0.86,0.78,0.70,0.62]){
+          blob=await encode(canvas,mime,quality);
+          if(!blob)throw Error('Photo compression failed. Please try another image.');
+          if(blob.size<=maxBytes){
+            const ext=mime==='image/webp'?'webp':'jpg';
+            return new File([blob],file.name.replace(/\.[^.]+$/,'')+'.'+ext,{type:mime,lastModified:Date.now()});
+          }
+        }
+        width=Math.max(1,Math.round(width*0.82));
+        height=Math.max(1,Math.round(height*0.82));
+        if(width===640&&height===640&&attempt>=4)break;
+      }
+      throw Error('Photo could not be compressed below 800 KB. Please choose a smaller photo.');
+    }finally{cleanup();}
+  }
+  function price(p){return p.price_mode==='Contact for Price'?'Contact for Price':`Rs. ${money(p.price)}${p.price_mode==='Negotiable'?' · Negotiable':''}`;}
+  function pricePerSqFt(p){
+    const unit=String(p.area_unit||'').trim().toLowerCase().replace(/\s+/g,' ');
+    const size=Number(p.area),amount=Number(p.price);
+    if(dbType(p.submission_type||p.purpose)!=='Sale'||unit!=='sq ft'||p.price_mode==='Contact for Price'||!Number.isFinite(size)||size<=0||!Number.isFinite(amount)||amount<=0)return '';
+    return `Rs. ${new Intl.NumberFormat('en-PK',{maximumFractionDigits:2}).format(amount/size)} / sq ft`;
+  }
+  function renderHome(){
+    const saved=location.hash==='#saved';
+    const isHome=!location.hash||location.hash==='#home';
+    const tabs=['All properties','For sale','For rent'];
+    const cp=policy();
+    app.innerHTML=header()+`<section class="hero"><div class="container"><h1>Apni Pasand Ki<br><em>Property Talaash Karein</em></h1><p>Shahdadpur mein ghar, plots aur kiraye ki properties dekhein. PlotMark ki team har listing ko review karne ke baad public ke liye publish karti hai.</p><div class="trust"><span>Admin ki jaanch ke baad listings</span><span>Aapki zaati rabta maloomat mehfooz</span><span>Property Sale par sirf Seller se ${cp.seller_enabled?Number(cp.seller)||0:0}% commission</span></div></div></section>
+      <div class="container">${offlineCatalogue?offlineCatalogueNotice():''}<section class="searchbox"><div class="searchtop"><div><div class="eyebrow">Property search</div><h2>Explore the market</h2></div>
+      <div class="tabs">${tabs.map(t=>`<button data-tab="${t}" class="${filter.type===t?'active':''}">${t}</button>`).join('')}</div></div>
+      <form id="search" class="searchfields">${select('Area in Shahdadpur','area',['All areas',...Array.from(new Set([...cityAreas,...listings.map(p=>p.neighborhood).filter(Boolean)]))],filter.area||'All areas')}
+      ${select('Property type','category',['All types',...categoriesFor()],filter.category||'All types')}
+      ${field('Property ID','id','text',filter.id,'placeholder="e.g. PM-59F7F9784229"')}
+      ${field('Min budget (PKR)','min_price','number',filter.minPrice,'min="1" step="1" placeholder="Minimum"')}
+      ${field('Max budget (PKR)','max_price','number',filter.maxPrice,'min="1" step="1" placeholder="Maximum"')}<button class="primary">⌕ Search</button></form></section>
+      ${adBlock()}
+      <section class="collection"><div class="sectionhead"><div><div class="eyebrow">Property collection</div><h2 class="section-title">${saved?'Saved properties':'Explore properties'}</h2><p class="subtle" id="result-count"></p></div>
+      ${select('Sort by','sort',['Recent','Price low to high','Price high to low'],filter.sort)}</div><div id="results"></div></section></div>`+footer();
+    bindHeader();
+    document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{filter.type=b.dataset.tab;filter.category='';listingPage=1;if(saved)location.hash='home';else renderHome();});
+    $('search').onsubmit=e=>{
+      e.preventDefault();const f=new FormData(e.target);
+      const min=f.get('min_price')?Number(f.get('min_price')):null,max=f.get('max_price')?Number(f.get('max_price')):null;
+      if(min!==null&&max!==null&&min>max){toast('Maximum budget minimum budget se kam nahi ho sakta.');return;}
+      filter.area=f.get('area')==='All areas'?'':f.get('area');filter.category=f.get('category')==='All types'?'':f.get('category');filter.id=f.get('id').trim();filter.minPrice=min;filter.maxPrice=max;listingPage=1;renderCards();
+    };
+    document.querySelector('[name=sort]').onchange=e=>{filter.sort=e.target.value;listingPage=1;renderCards();};
+    renderCards();
+  }
+  function categoriesFor(){return categories.filter(c=>!(filter.type==='For rent'&&c==='Plot'));}
+  function renderCards(){
+    const target=$('results');if(!target)return;
+    let list=listings.filter(p=>{
+      const t=p.submission_type||p.purpose||'';
+      return (filter.type==='All properties'||dbType(({ 'For sale':types[0],'For rent':types[1]})[filter.type])===dbType(t))
+        &&(!filter.area||p.neighborhood===filter.area)&&(!filter.category||p.category===filter.category)
+        &&(!filter.id||String(p.public_id||'').toLowerCase().includes(filter.id.toLowerCase()))
+        &&(!filter.minPrice||(p.price_mode!=='Contact for Price'&&Number(p.price)>=Number(filter.minPrice)))
+        &&(!filter.maxPrice||(p.price_mode!=='Contact for Price'&&Number(p.price)<=Number(filter.maxPrice)))
+        &&(location.hash!=='#saved'||savedIds().includes(p.id));
+    });
+    if(filter.sort!=='Recent')list.sort((a,b)=>{
+      const aContact=a.price_mode==='Contact for Price',bContact=b.price_mode==='Contact for Price';
+      if(aContact!==bContact)return aContact?1:-1;
+      if(aContact&&bContact)return 0;
+      const delta=(Number(a.price)||0)-(Number(b.price)||0);
+      return filter.sort==='Price low to high'?delta:-delta;
+    });
+    $('result-count').textContent=list.length+' properties found';
+    if(!list.length){listingPage=1;target.innerHTML=`<div class="empty"><div class="emptyicon">⌂</div><h3>${location.hash==='#saved'?'No saved properties':'No properties found'}</h3><p class="subtle">Try another search or submit a property for review.</p><button id="empty-post">Post property</button></div>`;$('empty-post').onclick=()=>postForm(filter.type==='For rent'?types[1]:types[0]);return;}
+    const totalPages=Math.max(1,Math.ceil(list.length/listingPageSize));
+    listingPage=Math.min(listingPage,totalPages);
+    const pageItems=list.slice((listingPage-1)*listingPageSize,listingPage*listingPageSize);
+    target.innerHTML='<div class="cards">'+pageItems.map(p=>'<article class="property"><a class="property-photo" href="#property/'+encodeURIComponent(p.id)+'">'+(p.images?.[0]?'<img src="'+esc(p.images[0])+'" alt="'+esc(p.title)+'" loading="lazy" decoding="async">':'<div class="placeholder">⌂</div>')+'<span class="photo-count">'+(p.images||[]).length+' photo'+((p.images||[]).length===1?'':'s')+'</span></a><div class="cardbody"><div class="card-tags"><div class="card-type-tags"><span class="pill">'+esc(displayType(p.submission_type||p.purpose))+'</span><span class="pill category-pill">'+esc(p.category||p.type||'Property')+'</span></div><div class="verification-badges">'+verificationBadges(p)+'</div></div><h3>'+esc(p.title)+'</h3><p class="subtle card-location">⌖ '+esc([p.neighborhood,p.city].filter(Boolean).join(', '))+'</p><div class="property-features">'+(p.area?'<span>📐 '+esc(p.area)+' '+esc(p.area_unit||'')+'</span>':'')+(isResidential(p)&&Number(p.bedrooms)>0?'<span>🛏️ '+esc(p.bedrooms)+' Beds</span>':'')+(canShowBathrooms(p)&&Number(p.bathrooms)>0?'<span>🚿 '+esc(p.bathrooms)+' Baths</span>':'')+utilityBadges(p)+'</div><div class="card-price-row"><div class="price">'+esc(price(p))+'</div><button class="card-save" data-save="'+esc(p.id)+'">'+(savedIds().includes(p.id)?'♥':'♡')+'</button></div>'+(pricePerSqFt(p)?'<p class="per-sqft">'+esc(pricePerSqFt(p))+'</p>':'')+'<a class="card-details-link" href="#property/'+encodeURIComponent(p.id)+'">View property details <span>→</span></a></div></article>').join('')+'</div>'+(totalPages>1?'<div class="listing-pagination"><span>Showing '+((listingPage-1)*listingPageSize+1)+'–'+Math.min(listingPage*listingPageSize,list.length)+' of '+list.length+' properties · Page '+listingPage+' of '+totalPages+'</span><div><button type="button" class="secondary" data-list-page="prev" '+(listingPage===1?'disabled':'')+'>Previous</button><button type="button" class="secondary" data-list-page="next" '+(listingPage===totalPages?'disabled':'')+'>Next</button></div></div>':'');
+    target.querySelectorAll('[data-list-page]').forEach(button=>button.onclick=()=>{listingPage=button.dataset.listPage==='prev'?Math.max(1,listingPage-1):Math.min(totalPages,listingPage+1);renderCards();});
+    target.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>toggleSave(b.dataset.save));
+    target.querySelectorAll('.property-photo img').forEach(img=>img.addEventListener('error',()=>{
+      const placeholder=document.createElement('div');placeholder.className='placeholder';placeholder.textContent='⌂';img.replaceWith(placeholder);
+    },{once:true}));
+  }
+  function verificationBadges(p){
+    const labels={phone:'Contact Verified',documents:'Documents Verified',physical_visit:'Physical Visit'};
+    return (p.verifications||[]).map(type=>'<span class="verification-badge">'+(type==='phone'?'☎':type==='documents'?'▤':'⌖')+' '+labels[type]+'</span>').join('');
+  }
+  function whatsapp(p){
+    const num=String(settings.whatsapp_number||'').replace(/\D/g,'');
+    if(!num){toast('WhatsApp number has not been configured yet.');return;}
+    const msg='Assalam-o-Alaikum!\n\nMain PlotMark par listed ek property mein dilchaspi rakhta/rakhti hoon.\n\nProperty ID: '+(p.public_id||p.id)+'\n\nBarah-e-karam is property ki mazeed tafseel, price aur availability ke baare mein maloomat dein.\n\nShukriya!\nPlotMark';
+    window.open('https://wa.me/'+num+'?text='+encodeURIComponent(msg),'_blank','noopener');
+  }
+  function detail(id){
+    const p=listings.find(p=>p.id===id);
+    if(!p){app.innerHTML=header()+'<div class="container collection"><a href="#home">← Back to properties</a><div class="empty"><h3>Property unavailable</h3><p class="subtle">This listing may no longer be active.</p></div></div>'+footer();bindHeader();return;}
+    const images=(p.images||[]).filter(Boolean);
+    const facts=[['Property type',p.category||p.type||'—'],['Purpose',displayType(p.submission_type||p.purpose)],['Location',[p.neighborhood,p.city].filter(Boolean).join(', ')||'—']];
+    const featureChips='<div class="property-features detail-feature-chips">'+(p.area?'<span>📐 '+esc(p.area)+' '+esc(p.area_unit||'')+'</span>':'')+(isResidential(p)&&Number(p.bedrooms)>0?'<span>🛏️ '+esc(p.bedrooms)+' Beds</span>':'')+(canShowBathrooms(p)&&Number(p.bathrooms)>0?'<span>🚿 '+esc(p.bathrooms)+' Baths</span>':'')+utilityBadges(p)+'</div>';
+    const gallery=images.length?'<div class="detail-gallery" data-gallery><div class="gallery-viewport"><div class="gallery-track">'+images.map((u,i)=>'<div class="gallery-slide"><img src="'+esc(u)+'" alt="'+esc(p.title)+' — photo '+(i+1)+'" draggable="false"></div>').join('')+'</div></div>'+(images.length>1?'<button class="gallery-arrow gallery-prev" type="button" data-gallery-prev aria-label="Previous photo">‹</button><button class="gallery-arrow gallery-next" type="button" data-gallery-next aria-label="Next photo">›</button><div class="gallery-dots">'+images.map((u,i)=>'<button type="button" class="gallery-dot '+(i===0?'active':'')+'" data-gallery-dot="'+i+'" aria-label="Show photo '+(i+1)+'" aria-current="'+(i===0?'true':'false')+'"></button>').join('')+'</div>':'')+'<span class="gallery-count"><span data-gallery-current>1</span> / '+images.length+'</span></div>':'<div class="detail-gallery detail-no-photo"><div class="placeholder">⌂</div><span>No photos available</span></div>';
+    app.innerHTML=header()+'<main class="container detail-page">'+(offlineCatalogue?offlineCatalogueNotice():'')+'<nav class="detail-breadcrumb"><a href="#home">← Back to properties</a><span>Property ID: <strong>'+esc(p.public_id||'—')+'</strong></span></nav>'+gallery+adBlock()+
+      '<section class="detail-heading"><div class="detail-tags"><span class="pill">'+esc(displayType(p.submission_type||p.purpose))+'</span></div><div class="verification-badges detail-verification-badges">'+verificationBadges(p)+'</div><h1>'+esc(p.title)+'</h1><p class="detail-location">⌖ '+esc([p.neighborhood,p.city].filter(Boolean).join(', ')||'Shahdadpur')+'</p></section>'+
+      '<div class="detail-layout"><div class="detail-main"><section class="detail-price-panel"><div><span class="eyebrow">'+(p.submission_type==='Rent'?'Monthly rent':'Asking price')+'</span><div class="detail-price">'+esc(price(p))+'</div>'+(pricePerSqFt(p)?'<p class="per-sqft">'+esc(pricePerSqFt(p))+'</p>':'')+'</div><button type="button" class="detail-save" id="detail-save">'+(savedIds().includes(p.id)?'♥ Saved':'♡ Save property')+'</button></section>'+
+      '<section class="detail-section"><div class="eyebrow">At a glance</div><h2>Property overview</h2>'+featureChips+'<div class="detail-facts">'+facts.map(([label,value])=>'<div class="detail-fact"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong></div>').join('')+'</div></section>'+
+      '<section class="detail-section"><div class="eyebrow">About this property</div><h2>Property description</h2><p class="detail-description">'+esc(p.description||'Contact PlotMark for more information about this property.')+'</p></section>'+
+      '<section class="detail-section detail-id-row"><div><span class="eyebrow">Reference</span><strong>'+esc(p.public_id||'—')+'</strong></div><button type="button" id="copy-property-id">Copy Property ID</button></section></div>'+
+      '<aside class="detail-contact"><span class="eyebrow">Interested in this property?</span><h2>Get in touch</h2><p>Contact PlotMark for the latest price, availability and further details. Your enquiry will include this property’s ID.</p><button id="wa" class="primary detail-contact-btn">Contact on WhatsApp</button>'+
+      (settings.contact_phone?'<a class="detail-contact-link" href="tel:'+esc(settings.contact_phone)+'">Call PlotMark · '+esc(settings.contact_phone)+'</a>':'')+
+      (settings.contact_email?'<a class="detail-contact-link" href="mailto:'+esc(settings.contact_email)+'">Email PlotMark</a>':'')+
+      '<p class="detail-privacy">Your personal contact details remain private.</p></aside></div></main>'+footer();
+    bindHeader();
+    $('wa').onclick=()=>whatsapp(p);
+    $('detail-save').onclick=()=>{toggleSave(id);$('detail-save').textContent=savedIds().includes(id)?'♥ Saved':'♡ Save property';};
+    $('copy-property-id').onclick=async()=>{try{await navigator.clipboard.writeText(p.public_id||'');toast('Property ID copied');}catch{toast('Copy is not available in this browser.');}};
+    if(images.length){
+      const galleryEl=app.querySelector('[data-gallery]');
+      const track=galleryEl.querySelector('.gallery-track');
+      const current=galleryEl.querySelector('[data-gallery-current]');
+      const dots=[...galleryEl.querySelectorAll('[data-gallery-dot]')];
+      let activePhoto=0,startX=0,startY=0;
+      const showPhoto=(index)=>{
+        activePhoto=(index+images.length)%images.length;
+        track.style.transform='translate3d(-'+(activePhoto*100)+'%,0,0)';
+        current.textContent=String(activePhoto+1);
+        dots.forEach((dot,i)=>{dot.classList.toggle('active',i===activePhoto);dot.setAttribute('aria-current',i===activePhoto?'true':'false');});
+      };
+      galleryEl.querySelector('[data-gallery-prev]')?.addEventListener('click',()=>showPhoto(activePhoto-1));
+      galleryEl.querySelector('[data-gallery-next]')?.addEventListener('click',()=>showPhoto(activePhoto+1));
+      dots.forEach(dot=>dot.addEventListener('click',()=>showPhoto(Number(dot.dataset.galleryDot))));
+      const viewport=galleryEl.querySelector('.gallery-viewport');
+      viewport.addEventListener('pointerdown',e=>{startX=e.clientX;startY=e.clientY;});
+      viewport.addEventListener('pointerup',e=>{const dx=e.clientX-startX,dy=e.clientY-startY;if(Math.abs(dx)>42&&Math.abs(dx)>Math.abs(dy)*1.2)showPhoto(activePhoto+(dx<0?1:-1));});
+      viewport.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')showPhoto(activePhoto-1);if(e.key==='ArrowRight')showPhoto(activePhoto+1);});
+      viewport.tabIndex=0;
+    }
+  }
+  async function postForm(submissionType=types[0]){
+    await loadSettings().catch(()=>{});
+    const sellerPolicy=policy(),sellerCommissionRate=sellerPolicy.seller_enabled?Number(sellerPolicy.seller)||0:0,sellerCommissionRequired=!!sellerPolicy.seller_enabled&&sellerCommissionRate>0;
+    openModal(submissionType===types[1]?'Submit Property for Rent':submissionType===types[0]?'Submit Property for Sale':'Post a property',`<p class="subtle">Aapki bheji gayi property ki tafseelat pehle PlotMark ki team jaanchay gi. Manzoori ke baad hi yeh property public listing mein shamil ki jayegi.</p>
+      <form id="post-form"><div class="formgrid" style="margin-top:14px">
+      ${select('Submission type','submission_type',types,submissionType)}
+      ${select('Category','category',categories,'Plot')}
+      ${field('Property title','title','text','','required minlength="5" maxlength="120"')}
+      ${field('Area / neighborhood','neighborhood','text','','required maxlength="100" list="city-areas"')}
+      <datalist id="city-areas">${opts(cityAreas)}</datalist>
+      ${field('Private address','address','text','','maxlength="250"')}
+      ${field('Size','area','number','','required min="0.01" step="any"')}
+      ${select('Unit','area_unit',['sq ft','sq yd','marla','kanal','acre'])}
+      ${select('Price display','price_mode',['Exact','Negotiable','Contact for Price'])}
+      ${field('Asking price (PKR)','asking_price','number','','min="1" step="any"')}
+      <div class="full" id="bedroom-field">
+      ${field('Bedrooms','bedrooms','number','','min="0"')}
+      </div>
+      <div class="full" id="bathroom-field">
+      ${field('Bathrooms','bathrooms','number','','min="0"')}
+      </div>
+      <div class="full"><span class="eyebrow">Utilities</span><div class="row">${['Electricity','Gas','Water'].map(v=>`<label><input type="checkbox" name="utilities" value="${v}"> ${v}</label>`).join('')}</div></div>
+      <div class="full" id="seller-agreement-wrap" hidden><label class="row" style="align-items:flex-start;gap:10px"><input type="checkbox" name="seller_commission_agreed" value="yes" style="margin-top:4px"><span><strong>Seller Commission Agreement</strong><br>Main tasdeeq karta/karti hoon ke agar meri property PlotMark ke zariye sell hoti hai, to main PlotMark ko property ki final sale price ka <strong>${sellerCommissionRate}% commission</strong> ada karne par razamand hoon.</span></label></div>
+      ${area('Description','description')}
+      ${field('Owner / landlord contact name','owner_name','text','','required minlength="2" maxlength="120"')}
+      ${field('Private phone','owner_phone','tel','','required minlength="7" maxlength="20" pattern="[0-9+() -]{7,20}"')}
+      ${select('Submitter role','submitter_role',['owner','agent','landlord'])}
+      <label class="field"><span>Photos (up to 3 · max 10 MB each · auto-compressed)</span><input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
+      </div><p id="post-error" hidden class="notice error"></p><div class="formactions"><button class="primary">Submit for review</button></div></form>`);
+    const form=$('post-form');
+    const refresh=()=>{const f=form.elements;const t=f.submission_type.value;f.category.innerHTML=opts(t===types[1]?categories.filter(c=>c!=='Plot'):categories,f.category.value);f.asking_price.required=f.price_mode.value!=='Contact for Price';const sale=t===types[0],requireSellerAgreement=sale&&sellerCommissionRequired;$('seller-agreement-wrap').hidden=!requireSellerAgreement;f.seller_commission_agreed.required=requireSellerAgreement;if(!requireSellerAgreement)f.seller_commission_agreed.checked=false;const residential=['House','Flat','Residential'].includes(f.category.value),bathroomAllowed=f.category.value!=='Plot';$('bedroom-field').hidden=!residential;$('bathroom-field').hidden=!bathroomAllowed;if(!residential)f.bedrooms.value='';if(!bathroomAllowed)f.bathrooms.value='';};
+    form.elements.submission_type.onchange=refresh;form.elements.price_mode.onchange=refresh;form.elements.category.onchange=refresh;refresh();
+    form.onsubmit=async e=>{
+      e.preventDefault();const btn=form.querySelector('button');btn.disabled=true;const f=new FormData(form);
+      const files=[...form.elements.photos.files];const id=crypto.randomUUID();const paths=[];
+      try{
         if(!form.reportValidity())throw Error('Please complete all required fields correctly.');
         const isSale=f.get('submission_type')===types[0];
-        const category=String(f.get('category')||'').trim(),title=String(f.get('title')||'').trim(),neighborhood=String(f.get('neighborhood')||'').trim();
-        const ownerName=String(f.get('owner_name')||'').trim(),description=String(f.get('description')||'');
-        const areaValue=Number(f.get('area')),priceMode=String(f.get('price_mode')||''),askingPrice=f.get('asking_price')?Number(f.get('asking_price')):null;
-        const bedrooms=f.get('bedrooms')?Number(f.get('bedrooms')):null,bathrooms=f.get('bathrooms')?Number(f.get('bathrooms')):null;
-        const ownerPhone=String(f.get('owner_phone')||'').trim(),phoneDigits=ownerPhone.replace(/\D/g,'');
+        const category=String(f.get('category')||'').trim();
+        const title=String(f.get('title')||'').trim();
+        const neighborhood=String(f.get('neighborhood')||'').trim();
+        const ownerName=String(f.get('owner_name')||'').trim();
+        const description=String(f.get('description')||'');
+        const areaValue=Number(f.get('area'));
+        const priceMode=String(f.get('price_mode')||'');
+        const askingPrice=f.get('asking_price')?Number(f.get('asking_price')):null;
+        const bedrooms=f.get('bedrooms')?Number(f.get('bedrooms')):null;
+        const bathrooms=f.get('bathrooms')?Number(f.get('bathrooms')):null;
+        const ownerPhone=String(f.get('owner_phone')||'').trim();
+        const phoneDigits=ownerPhone.replace(/\D/g,'');
         if(!['Sale','Rent'].includes(dbType(f.get('submission_type'))))throw Error('Please select Property for Sale or Property for Rent.');
         if(!categories.includes(category)||(category==='Plot'&&!isSale))throw Error('Selected property category is not supported for this listing type.');
         if(title.length<5||title.length>120)throw Error('Property title must be between 5 and 120 characters.');
@@ -62,18 +375,34 @@
         if(utilities.some(v=>!['Electricity','Gas','Water'].includes(v)))throw Error('Please select valid utility options.');
         if(isSale&&sellerCommissionRequired&&!f.get('seller_commission_agreed'))throw Error('Property Sale submit karne ke liye Seller Commission Agreement par razamandi dena zaroori hai.');
         if(files.length>3)throw Error('Please select at most 3 photos.');
-        // Validate the entire selected batch before uploading the first object.
         if(files.some(file=>!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10*1024*1024))throw Error('Choose JPEG, PNG or WebP photos up to 10 MB each.');
         for(const file of files){
           const compressed=await compressPropertyPhoto(file);
           const path='pending/'+id+'/'+crypto.randomUUID()+'.'+(compressed.type==='image/webp'?'webp':'jpg');
-          const {error}=await db.storage.from(cfg.pendingBucket).upload(path,compressed,{contentType:compressed.type});if(error)throw error;paths.push(path);
+          const {error}=await db.storage.from(cfg.pendingBucket).upload(path,compressed,{contentType:compressed.type});
+          if(error)throw error;
+          paths.push(path);
         }
-        const row={submission_id:id,submission_code:'SUB-'+id.slice(0,8).toUpperCase(),submission_type:dbType(f.get('submission_type')),seller_commission_agreed:isSale&&sellerCommissionRequired,seller_commission_rate:isSale&&sellerCommissionRequired?sellerCommissionRate:0,seller_commission_agreed_at:isSale&&sellerCommissionRequired?new Date().toISOString():null,category,title,city:'Shahdadpur',neighborhood,address:f.get('address'),area_value:areaValue,area_unit:f.get('area_unit'),asking_price,price_mode:priceMode,description,bedrooms,bathrooms,owner_name:ownerName,owner_phone:ownerPhone,submitter_role:f.get('submitter_role'),utilities,photo_paths:paths,status:'pending'};
-        const {error}=await db.from('submissions').insert(row);if(error)throw error;
+        const row={
+          submission_id:id,submission_code:'SUB-'+id.slice(0,8).toUpperCase(),
+          submission_type:dbType(f.get('submission_type')),
+          seller_commission_agreed:isSale&&sellerCommissionRequired,
+          seller_commission_rate:isSale&&sellerCommissionRequired?sellerCommissionRate:0,
+          seller_commission_agreed_at:isSale&&sellerCommissionRequired?new Date().toISOString():null,
+          category,title,city:'Shahdadpur',neighborhood,address:f.get('address'),
+          area_value:areaValue,area_unit:f.get('area_unit'),asking_price:askingPrice,
+          price_mode:priceMode,description,bedrooms,bathrooms,owner_name:ownerName,
+          owner_phone:ownerPhone,submitter_role:f.get('submitter_role'),utilities,
+          photo_paths:paths,status:'pending'
+        };
+        const {error}=await db.from('submissions').insert(row);
+        if(error)throw error;
         modal.close();toast('Submission received · '+row.submission_code);
       }catch(e){
-        if(paths.length){try{const cleanup=await db.storage.from(cfg.pendingBucket).remove(paths);if(cleanup.error)console.warn('Failed-upload cleanup:',cleanup.error);}catch(cleanupError){console.warn('Failed-upload cleanup:',cleanupError);}}
+        if(paths.length){
+          try{const cleanup=await db.storage.from(cfg.pendingBucket).remove(paths);if(cleanup.error)console.warn('Failed-upload cleanup:',cleanup.error);}
+          catch(cleanupError){console.warn('Failed-upload cleanup:',cleanupError);}
+        }
         const errorElement=$('post-error');
         if(errorElement){errorElement.hidden=false;errorElement.textContent=error(e);}
         else toast('Property submit nahi ho saki: '+error(e));
