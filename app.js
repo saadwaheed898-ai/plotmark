@@ -234,7 +234,7 @@
       ${field('Bedrooms','bedrooms','number','','min="0"')}
       ${field('Bathrooms','bathrooms','number','','min="0"')}
       <div class="full"><span class="eyebrow">Utilities</span><div class="row">${['Electricity','Gas','Water'].map(v=>`<label><input type="checkbox" name="utilities" value="${v}"> ${v}</label>`).join('')}</div></div>
-      <div class="full" id="seller-agreement-wrap" hidden><label class="row" style="align-items:flex-start;gap:10px"><input type="checkbox" name="seller_commission_agreed" value="yes" style="margin-top:4px"><span><strong>Seller Commission Agreement</strong><br>Main tasdeeq karta/karti hoon ke agar meri property PlotMark ke zariye sell hoti hai, to main PlotMark ko property ki final sale price ka <strong>${policy().seller}% commission</strong> ada karne par razamand hoon.</span></label></div>
+      <div class="full" id="seller-agreement-wrap" hidden><label class="row" style="align-items:flex-start;gap:10px"><input type="checkbox" name="seller_commission_agreed" value="yes" style="margin-top:4px"><span><strong>Seller Commission Agreement</strong><br>Main tasdeeq karta/karti hoon ke agar meri property PlotMark ke zariye sell hoti hai, to main PlotMark ko property ki final sale price ka <strong>${policy().seller_enabled?policy().seller:0}% commission</strong> ada karne par razamand hoon.</span></label></div>
       ${area('Description','description')}
       ${field('Owner / landlord contact name','owner_name','text','','required')}
       ${field('Private phone','owner_phone','tel','','required')}
@@ -683,7 +683,7 @@
       <p class="subtle">${esc(displayType(r.submission_type))} · ${esc(r.category)} · ${esc(r.neighborhood)}</p><p><button type="button" class="secondary" id="correct-submission">Correct listing details</button></p>
       <p class="notice">${esc(r.area_value)} ${esc(r.area_unit)} · ${esc(r.price_mode)} · Rs. ${money(r.asking_price)}</p>
       <p>${esc(r.description)}</p><p class="notice">Private contact · ${esc(r.owner_name)} · ${esc(r.owner_phone)}<br>${esc(r.address)}</p>
-      ${r.submission_type==='Sale'?'<p class="notice">Seller Commission Agreement: <strong>'+(r.seller_commission_agreed?'Agreed · 1%':'Not agreed')+'</strong>'+(r.seller_commission_agreed_at?' · '+esc(new Date(r.seller_commission_agreed_at).toLocaleString()):'')+'</p>':''}
+      ${r.submission_type==='Sale'?'<p class="notice">Seller Commission Agreement: <strong>'+(r.seller_commission_agreed?'Agreed · '+(policy().seller_enabled?policy().seller:0)+'%':'Not agreed')+'</strong>'+(r.seller_commission_agreed_at?' · '+esc(new Date(r.seller_commission_agreed_at).toLocaleString()):'')+'</p>':''}
       <div id="review-images" class="row"></div><form id="review-form">${area('Admin notes','admin_notes',r.admin_notes)}
       <p id="review-error" class="notice error" hidden></p><div class="formactions">
         <button type="submit" class="primary" value="approve" ${isApproved?'disabled':''}>Approve & publish</button>
