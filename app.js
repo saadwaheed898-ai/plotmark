@@ -264,7 +264,7 @@
     };
   }
   const sections={
-    'Submissions':['submissions','submission_id',['title','category','neighborhood','address','area_value','area_unit','asking_price','price_mode','description','bedrooms','bathrooms','owner_name','owner_phone','submitter_role','status','admin_notes']],
+    'Submissions':['submissions','submission_id',['title','submission_type','category','neighborhood','address','area_value','area_unit','asking_price','price_mode','description','bedrooms','bathrooms','owner_name','owner_phone','submitter_role','status','admin_notes']],
     'Properties':['properties','id',['public_id','title','category','submission_type','city','neighborhood','address','price','price_mode','area','area_unit','description','bedrooms','bathrooms','status','approval_status','is_active']],
     'Owners & contacts':['owners_contacts','owner_id',['full_name','phone','email','cnic','contact_role','notes']],
     'Property images':['property_images','image_id',['property_id','submission_id','object_path','image_url','is_cover','sort_order']],
@@ -570,6 +570,7 @@
     const inputs=fields.map(k=>{
       const value=row?.[k]??'';
       if(k==='neighborhood')return select('Area / neighborhood',k,[...new Set([...cityAreas,...(value?[String(value)]:[])])],value);
+      if(k==='status'&&section==='Properties')return select('Listing status',k,['Available','Sold','Leased','Inactive'],value||'Available');
       if(bools.includes(k))return select(k.replaceAll('_',' '),k,['true','false'],String(value===''?true:value));
       if(k==='setting_value'||k==='contact_role')return area(k.replaceAll('_',' '),k,value===''?'':JSON.stringify(value));
       if(enums[k]&&!(k==='status'||k==='category'||k==='verification_status'))return select(k.replaceAll('_',' '),k,enums[k],value);
