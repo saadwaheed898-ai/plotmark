@@ -72,10 +72,7 @@ REVOKE SELECT ON TABLE public.advertisements FROM anon, PUBLIC;
 GRANT SELECT (title, media_type, media_url, starts_at, ends_at, status, payment_status)
   ON TABLE public.advertisements TO anon;
 
--- Enforce one active sponsored ad even if two admin actions race.
-CREATE UNIQUE INDEX IF NOT EXISTS advertisements_one_active_idx
-  ON public.advertisements ((status))
-  WHERE status = 'active';
+-- Existing partial unique index one_active_plotmark_ad already enforces one active sponsored ad.
 
 -- Enforce the 3-photo listing limit at database level as well as in the admin UI.
 CREATE OR REPLACE FUNCTION public.enforce_property_image_limit()
