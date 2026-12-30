@@ -176,3 +176,9 @@ dialog{border:1px solid var(--line);border-radius:18px;background:var(--paper);c
 .install-banner-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
 .install-banner-actions button{padding:9px 12px;font-size:12px}
 @media(max-width:600px){.install-banner{align-items:flex-start;flex-direction:column}.install-banner-actions{width:100%}.install-banner-actions button{flex:1}}
+
+
+.photo-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;color:var(--muted,#64736b);font-size:12px}
+.photo-pagination>div{display:flex;gap:8px}
+.photo-pagination button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:600px){.photo-pagination{align-items:stretch;flex-direction:column}.photo-pagination>div{width:100%}.photo-pagination button{flex:1}}
