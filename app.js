@@ -43,7 +43,7 @@
   }
   function bindHeader(){if($('post'))$('post').onclick=()=>postForm(types[0]);if($('share-app'))$('share-app').onclick=shareApp;document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{const action=b.dataset.nav;if(action==='sell')postForm(types[0]);else if(action==='rent')postForm(types[1]);else if(action==='buy')showBuyContact();});if($('signout'))$('signout').onclick=async()=>{await db.auth.signOut();adminUser=null;route();};}
   function showBuyContact(){
-    const phone=String(settings.contact_phone||'').trim(),email=String(settings.contact_email||'').trim(),wa=String(settings.whatsapp_number||'').replace(/\\D/g,'');
+    const phone=String(settings.contact_phone||'').trim(),email=String(settings.contact_email||'').trim(),wa=String(settings.whatsapp_number||'').replace(/\D/g,'');
     const message=encodeURIComponent('Assalam-o-Alaikum, I am interested in buying a property in Shahdadpur. Please guide me.');
     const contact=wa?'<a class="primary" style="display:inline-block;text-decoration:none;padding:12px 16px;border-radius:10px" href="https://wa.me/'+esc(wa)+'?text='+message+'" target="_blank" rel="noopener">Contact on WhatsApp</a>':'<p class="notice">WhatsApp contact is not available yet. Please use the contact details below.</p>';
     openModal('Buy a property',`<p class="subtle">Looking to buy in Shahdadpur? Contact PlotMark and our team will help you find suitable properties.</p><div style="display:grid;gap:12px;margin-top:16px">${contact}${phone?'<p><strong>Phone:</strong> '+esc(phone)+'</p>':''}${email?'<p><strong>Email:</strong> <a href="mailto:'+esc(email)+'">'+esc(email)+'</a></p>':''}${!phone&&!email&&!wa?'<p class="notice">PlotMark contact details are being configured. Please check back shortly.</p>':''}</div>`);
