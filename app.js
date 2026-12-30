@@ -111,29 +111,49 @@
   }
   async function compressPropertyPhoto(file){
     const maxBytes=800*1024,maxDimension=1920;
-    let bitmap;
-    try{bitmap=await createImageBitmap(file);}catch{throw Error('This photo could not be opened. Please choose another image.');}
+    let image=null,cleanup=()=>{};
+    if(typeof createImageBitmap==='function'){
+      try{image=await createImageBitmap(file);cleanup=()=>image.close?.();}catch{}
+    }
+    if(!image){
+      const objectUrl=URL.createObjectURL(file);
+      try{
+        image=await new Promise((resolve,reject)=>{
+          const img=new Image();
+          img.onload=()=>resolve(img);
+          img.onerror=()=>reject(Error('This photo could not be opened. Please choose another image.'));
+          img.src=objectUrl;
+        });
+        cleanup=()=>URL.revokeObjectURL(objectUrl);
+      }catch(err){URL.revokeObjectURL(objectUrl);throw err;}
+    }
     try{
-      const scale=Math.min(1,maxDimension/Math.max(bitmap.width,bitmap.height));
-      const canvas=document.createElement('canvas');
-      canvas.width=Math.max(1,Math.round(bitmap.width*scale));
-      canvas.height=Math.max(1,Math.round(bitmap.height*scale));
-      const ctx=canvas.getContext('2d',{alpha:false});
-      if(!ctx)throw Error('Photo compression is not supported by this browser.');
-      ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
-      ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
-      const encode=(type,quality)=>new Promise(resolve=>canvas.toBlob(resolve,type,quality));
-      let blob=await encode('image/webp',0.86),mime='image/webp';
-      if(!blob||blob.type!=='image/webp'){blob=await encode('image/jpeg',0.86);mime='image/jpeg';}
-      if(!blob)throw Error('Photo compression failed. Please try another image.');
-      for(const quality of [0.80,0.74,0.68]){
-        if(blob.size<=maxBytes)break;
-        blob=await encode(mime,quality);
-        if(!blob)throw Error('Photo compression failed. Please try another image.');
+      let width=Math.max(1,Math.round(image.width*Math.min(1,maxDimension/Math.max(image.width,image.height))));
+      let height=Math.max(1,Math.round(image.height*Math.min(1,maxDimension/Math.max(image.width,image.height))));
+      let mime='image/webp';
+      const encode=(canvas,type,quality)=>new Promise(resolve=>canvas.toBlob(resolve,type,quality));
+      for(let attempt=0;attempt<6;attempt++){
+        const canvas=document.createElement('canvas');
+        canvas.width=width;canvas.height=height;
+        const ctx=canvas.getContext('2d',{alpha:false});
+        if(!ctx)throw Error('Photo compression is not supported by this browser.');
+        ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height);ctx.drawImage(image,0,0,width,height);
+        let blob=await encode(canvas,'image/webp',0.86);
+        if(!blob||blob.type!=='image/webp'){mime='image/jpeg';}
+        for(const quality of [0.86,0.78,0.70,0.62]){
+          blob=await encode(canvas,mime,quality);
+          if(!blob)throw Error('Photo compression failed. Please try another image.');
+          if(blob.size<=maxBytes){
+            const ext=mime==='image/webp'?'webp':'jpg';
+            return new File([blob],file.name.replace(/\.[^.]+$/,'')+'.'+ext,{type:mime,lastModified:Date.now()});
+          }
+        }
+        width=Math.max(640,Math.round(width*0.82));
+        height=Math.max(640,Math.round(height*0.82));
+        if(width===640&&height===640&&attempt>=4)break;
       }
-      const ext=mime==='image/webp'?'webp':'jpg';
-      return new File([blob],file.name.replace(/\.[^.]+$/,'')+'.'+ext,{type:mime,lastModified:Date.now()});
-    }finally{bitmap.close?.();}
+      throw Error('Photo could not be compressed below 800 KB. Please choose a smaller photo.');
+    }finally{cleanup();}
   }
   function price(p){return p.price_mode==='Contact for Price'?'Contact for Price':`Rs. ${money(p.price)}${p.price_mode==='Negotiable'?' · Negotiable':''}`;}
   function pricePerSqFt(p){
