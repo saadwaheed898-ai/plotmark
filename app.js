@@ -414,7 +414,7 @@
         for(const item of data||[]){
           const path=dir?dir+'/'+item.name:item.name;
           if(item.id===null){
-            if(bucketName===cfg.publicBucket&&path==='media')continue;
+            if(bucketName===cfg.publicBucket&&path==='media/ads')continue;
             await walk(path);
           }else if(/\.(jpe?g|png|webp)$/i.test(item.name)){
             files.push({bucket:bucketName,path,name:item.name,created_at:item.created_at||item.updated_at||null,metadata:item.metadata||{}});
@@ -441,10 +441,11 @@
   async function unlinkedPhotosPage(){
     const main=$('admin-main');
     main.innerHTML='<div class="eyebrow">Storage maintenance</div><h2>Photo inventory</h2><p class="subtle">Dono property photo buckets scan ho rahe hain. Har photo ke saath uska listing status show hoga. Live listing ki original photo protected rahegi; sirf confirmed duplicate original ya non-live/extra photo delete ki ja sakti hai.</p><p class="subtle">Scanning storage and matching database records…</p>';
-    const [submissions,properties,imageRows,pendingFiles,publicFiles]=await Promise.all([
+    const [submissions,properties,imageRows,advertisements,pendingFiles,publicFiles]=await Promise.all([
       fetchAllAdminRows(()=>db.from('submissions').select('submission_id,submission_code,title,status,photo_paths')),
       fetchAllAdminRows(()=>db.from('properties').select('id,public_id,title,approval_status,is_active,status,submission_type,category')),
       fetchAllAdminRows(()=>db.from('property_images').select('image_id,property_id,submission_id,object_path,image_url,is_cover,sort_order')),
+      fetchAllAdminRows(()=>db.from('advertisements').select('media_url')),
       listStorageImages(cfg.pendingBucket,'pending'),
       listStorageImages(cfg.publicBucket,'')
     ]);
@@ -471,7 +472,11 @@
       if(p.approval_status!=='approved')return 'Draft';
       return 'Live';
     };
-    const files=[...(pendingFiles||[]),...(publicFiles||[])];
+    const adMediaPaths=new Set((advertisements||[]).map(ad=>{
+      const url=String(ad.media_url||''),marker='/storage/v1/object/public/'+cfg.publicBucket+'/',at=url.indexOf(marker);
+      return at>=0?decodeURIComponent(url.slice(at+marker.length)):'';
+    }).filter(Boolean));
+    const files=[...(pendingFiles||[]),...(publicFiles||[]).filter(file=>!adMediaPaths.has(file.path)&&!file.path.startsWith('media/ads/'))];
     for(const file of files){
       file.imageRows=imageRefs.get(file.path)||[];
       file.submissionRefs=submissionRefs.get(file.path)||[];
@@ -628,7 +633,8 @@
         const result=await db.from('properties').delete().eq('id',row.id);
         if(result.error)throw result.error;
       }else return;
-      await log('delete',section==='Properties'?'properties':'property_images',section==='Properties'?row.id:row.image_id);
+      await log('delete',section==='Properties'?'properties':section==='Advertisements'?'advertisements':'property_images',section==='Properties'?row.id:section==='Advertisements'?row.ad_id:row.image_id);
+      if(section==='Advertisements')await refreshHomepageAd().catch(()=>{});
       toast(section==='Properties'?'Listing deleted; its stored photos were removed.':section==='Advertisements'?'Advertisement and uploaded media deleted.':'Photo and stored file deleted.');
       await adminPage();
     }catch(err){
@@ -687,7 +693,7 @@
           }
           const uploadFile=section==='Property images'?await compressPropertyPhoto(file):file;
           const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','video/mp4':'mp4'}[uploadFile.type]||'jpg';
-          const path='media/'+crypto.randomUUID()+'.'+ext;
+          const path=section==='Advertisements'?'media/ads/'+crypto.randomUUID()+'.'+ext:String(f.get('property_id')||'').trim()+'/'+crypto.randomUUID()+'.'+ext;
           const uploaded=await db.storage.from(cfg.publicBucket).upload(path,uploadFile,{contentType:uploadFile.type});if(uploaded.error)throw uploaded.error;
           const url=db.storage.from(cfg.publicBucket).getPublicUrl(path).data.publicUrl;
           if(section==='Advertisements'){changes.media_url=url;changes.media_type=file.type==='video/mp4'?'video':'image';}
