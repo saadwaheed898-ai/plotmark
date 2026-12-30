@@ -19,7 +19,7 @@
   const types=['Property Sale','Property Rent'];
   let categories=['Plot','House','Shop','Office','Residential','Commercial'];
   let cityAreas=["Janipura","Ali Chok","Hala Chok","hardaspura","Jatiya town","azeem bhatti chok","syed mohala","Gulshan-E-iqbal","kabeer town","Sawai Road","Tando Adam Chowk","Shah Latif Colony","Abro Mohala","Maldasi Road","Insaf City","Society","Madarsa Road","Rajput Colony","Mughal Para","Hala Road","Eidgah Road","Muhajir Colony","Somer faqir","Nawabshah Road","Mai Sohni"];
-  const defaultPolicy={seller:0.5,buyer:0,landlord:0.5,tenant:0};
+  const defaultPolicy={seller:1,buyer:0,landlord:0,tenant:0};
   const dbType=t=>({'Property Sale':'Sale','Property Rent':'Rent'}[t]||t);
   const displayType=t=>({Sale:types[0],Rent:types[1]}[t]||t);
   function toast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,4000);}
@@ -61,7 +61,7 @@
       if(Array.isArray(settings.city_areas))cityAreas=settings.city_areas;
     }
   }
-  function policy(){return {...defaultPolicy,seller_enabled:true,buyer_enabled:false,landlord_enabled:true,tenant_enabled:false,...(settings.commission_policy||{})};}
+  function policy(){return {...defaultPolicy,seller_enabled:true,buyer_enabled:false,landlord_enabled:false,tenant_enabled:false,...(settings.commission_policy||{})};}
   async function loadSponsored(){
     const now=new Date().toISOString();
     const {data}=await db.from('advertisements').select('title,media_type,media_url,starts_at,ends_at')
@@ -130,7 +130,7 @@
     const isHome=!location.hash||location.hash==='#home';
     const tabs=['All properties','For sale','For rent'];
     const cp=policy();
-    app.innerHTML=header()+`<section class="hero"><div class="container"><h1>Find your next<br><em>property.</em></h1><p>Explore homes, plots and rentals in Shahdadpur with listings reviewed by the PlotMark team.</p><div class="trust"><span>Admin-reviewed listings</span><span>Private contact details</span></div></div></section>
+    app.innerHTML=header()+`<section class="hero"><div class="container"><h1>Apni Pasand Ki<br><em>Property Talaash Karein</em></h1><p>Shahdadpur mein ghar, plots aur kiraye ki properties dekhein. PlotMark ki team har listing ko review karne ke baad public ke liye publish karti hai.</p><div class="trust"><span>Admin ki jaanch ke baad listings</span><span>Aapki zaati rabta maloomat mehfooz</span><span>Property Sale par sirf Seller se 1% commission — Buyer se koi commission nahi</span></div></div></section>
       <div class="container"><section class="searchbox"><div class="searchtop"><div><div class="eyebrow">Property search</div><h2>Explore the market</h2></div>
       <div class="tabs">${tabs.map(t=>`<button data-tab="${t}" class="${filter.type===t?'active':''}">${t}</button>`).join('')}</div></div>
       <form id="search" class="searchfields">${select('Area in Shahdadpur','area',['All areas',...Array.from(new Set([...cityAreas,...listings.map(p=>p.neighborhood).filter(Boolean)]))],filter.area||'All areas')}
