@@ -218,7 +218,9 @@
       viewport.tabIndex=0;
     }
   }
-  function postForm(submissionType=types[0]){
+  async function postForm(submissionType=types[0]){
+    await loadSettings().catch(()=>{});
+    const sellerCommissionRate=policy().seller_enabled?Number(policy().seller)||0:0;
     openModal(submissionType===types[1]?'Submit Property for Rent':submissionType===types[0]?'Submit Property for Sale':'Post a property',`<p class="subtle">Aapki bheji gayi property ki tafseelat pehle PlotMark ki team jaanchay gi. Manzoori ke baad hi yeh property public listing mein shamil ki jayegi.</p>
       <form id="post-form"><div class="formgrid" style="margin-top:14px">
       ${select('Submission type','submission_type',types,submissionType)}
@@ -234,7 +236,7 @@
       ${field('Bedrooms','bedrooms','number','','min="0"')}
       ${field('Bathrooms','bathrooms','number','','min="0"')}
       <div class="full"><span class="eyebrow">Utilities</span><div class="row">${['Electricity','Gas','Water'].map(v=>`<label><input type="checkbox" name="utilities" value="${v}"> ${v}</label>`).join('')}</div></div>
-      <div class="full" id="seller-agreement-wrap" hidden><label class="row" style="align-items:flex-start;gap:10px"><input type="checkbox" name="seller_commission_agreed" value="yes" style="margin-top:4px"><span><strong>Seller Commission Agreement</strong><br>Main tasdeeq karta/karti hoon ke agar meri property PlotMark ke zariye sell hoti hai, to main PlotMark ko property ki final sale price ka <strong>${policy().seller_enabled?policy().seller:0}% commission</strong> ada karne par razamand hoon.</span></label></div>
+      <div class="full" id="seller-agreement-wrap" hidden><label class="row" style="align-items:flex-start;gap:10px"><input type="checkbox" name="seller_commission_agreed" value="yes" style="margin-top:4px"><span><strong>Seller Commission Agreement</strong><br>Main tasdeeq karta/karti hoon ke agar meri property PlotMark ke zariye sell hoti hai, to main PlotMark ko property ki final sale price ka <strong>${sellerCommissionRate}% commission</strong> ada karne par razamand hoon.</span></label></div>
       ${area('Description','description')}
       ${field('Owner / landlord contact name','owner_name','text','','required')}
       ${field('Private phone','owner_phone','tel','','required')}
@@ -257,7 +259,7 @@
           const path='pending/'+id+'/'+crypto.randomUUID()+'.'+(compressed.type==='image/webp'?'webp':'jpg');
           const {error}=await db.storage.from(cfg.pendingBucket).upload(path,compressed,{contentType:compressed.type});if(error)throw error;paths.push(path);
         }
-        const row={submission_id:id,submission_code:'SUB-'+id.slice(0,8).toUpperCase(),submission_type:dbType(f.get('submission_type')),seller_commission_agreed:isSale,seller_commission_agreed_at:isSale?new Date().toISOString():null,category:f.get('category'),title:f.get('title').trim(),city:'Shahdadpur',neighborhood:f.get('neighborhood').trim(),address:f.get('address'),area_value:Number(f.get('area')),area_unit:f.get('area_unit'),asking_price:f.get('asking_price')?Number(f.get('asking_price')):null,price_mode:f.get('price_mode'),description:f.get('description'),bedrooms:f.get('bedrooms')?Number(f.get('bedrooms')):null,bathrooms:f.get('bathrooms')?Number(f.get('bathrooms')):null,owner_name:f.get('owner_name'),owner_phone:f.get('owner_phone'),submitter_role:f.get('submitter_role'),utilities:f.getAll('utilities'),photo_paths:paths,status:'pending'};
+        const row={submission_id:id,submission_code:'SUB-'+id.slice(0,8).toUpperCase(),submission_type:dbType(f.get('submission_type')),seller_commission_agreed:isSale,seller_commission_rate:isSale?sellerCommissionRate:0,seller_commission_agreed_at:isSale?new Date().toISOString():null,category:f.get('category'),title:f.get('title').trim(),city:'Shahdadpur',neighborhood:f.get('neighborhood').trim(),address:f.get('address'),area_value:Number(f.get('area')),area_unit:f.get('area_unit'),asking_price:f.get('asking_price')?Number(f.get('asking_price')):null,price_mode:f.get('price_mode'),description:f.get('description'),bedrooms:f.get('bedrooms')?Number(f.get('bedrooms')):null,bathrooms:f.get('bathrooms')?Number(f.get('bathrooms')):null,owner_name:f.get('owner_name'),owner_phone:f.get('owner_phone'),submitter_role:f.get('submitter_role'),utilities:f.getAll('utilities'),photo_paths:paths,status:'pending'};
         const {error}=await db.from('submissions').insert(row);if(error)throw error;
         modal.close();toast('Submission received · '+row.submission_code);
       }catch(e){$('post-error').hidden=false;$('post-error').textContent=error(e);}finally{btn.disabled=false;}
@@ -685,7 +687,7 @@
       <p class="subtle">${esc(displayType(r.submission_type))} · ${esc(r.category)} · ${esc(r.neighborhood)}</p><p><button type="button" class="secondary" id="correct-submission">Correct listing details</button></p>
       <p class="notice">${esc(r.area_value)} ${esc(r.area_unit)} · ${esc(r.price_mode)} · Rs. ${money(r.asking_price)}</p>
       <p>${esc(r.description)}</p><p class="notice">Private contact · ${esc(r.owner_name)} · ${esc(r.owner_phone)}<br>${esc(r.address)}</p>
-      ${r.submission_type==='Sale'?'<p class="notice">Seller Commission Agreement: <strong>'+(r.seller_commission_agreed?'Agreed · '+(policy().seller_enabled?policy().seller:0)+'%':'Not agreed')+'</strong>'+(r.seller_commission_agreed_at?' · '+esc(new Date(r.seller_commission_agreed_at).toLocaleString()):'')+'</p>':''}
+      ${r.submission_type==='Sale'?'<p class="notice">Seller Commission Agreement: <strong>'+(r.seller_commission_agreed?'Agreed · '+(r.seller_commission_rate??(policy().seller_enabled?policy().seller:0))+'%':'Not agreed')+'</strong>'+(r.seller_commission_agreed_at?' · '+esc(new Date(r.seller_commission_agreed_at).toLocaleString()):'')+'</p>':''}
       <div id="review-images" class="row"></div><form id="review-form">${area('Admin notes','admin_notes',r.admin_notes)}
       <p id="review-error" class="notice error" hidden></p><div class="formactions">
         <button type="submit" class="primary" value="approve" ${isApproved?'disabled':''}>Approve & publish</button>
@@ -874,6 +876,13 @@
       if(data?.session)setTimeout(passwordRecovery,0);
     }).catch(()=>{});
   }
+  window.addEventListener('focus',async()=>{
+    if(window.PLOTMARK_ADMIN_PAGE)return;
+    const before=JSON.stringify(settings.commission_policy||{});
+    await loadSettings().catch(()=>{});
+    const after=JSON.stringify(settings.commission_policy||{});
+    if(before!==after&&!modal.open&&['','home','sale','rent'].includes(location.hash.slice(1)))renderHome();
+  });
   window.addEventListener('hashchange',route);
   if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
   route();
