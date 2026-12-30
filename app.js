@@ -132,7 +132,7 @@
     const isHome=!location.hash||location.hash==='#home';
     const tabs=['All properties','For sale','For rent'];
     const cp=policy();
-    app.innerHTML=header()+`<section class="hero"><div class="container"><h1>Apni Pasand Ki<br><em>Property Talaash Karein</em></h1><p>Shahdadpur mein ghar, plots aur kiraye ki properties dekhein. PlotMark ki team har listing ko review karne ke baad public ke liye publish karti hai.</p><div class="trust"><span>Admin ki jaanch ke baad listings</span><span>Aapki zaati rabta maloomat mehfooz</span><span>Property Sale par commission policy admin settings ke mutabiq</span></div></div></section>
+    app.innerHTML=header()+`<section class="hero"><div class="container"><h1>Apni Pasand Ki<br><em>Property Talaash Karein</em></h1><p>Shahdadpur mein ghar, plots aur kiraye ki properties dekhein. PlotMark ki team har listing ko review karne ke baad public ke liye publish karti hai.</p><div class="trust"><span>Admin ki jaanch ke baad listings</span><span>Aapki zaati rabta maloomat mehfooz</span><span>Property Sale par sirf Seller se ${cp.seller_enabled?Number(cp.seller)||0:0}% commission</span></div></div></section>
       <div class="container"><section class="searchbox"><div class="searchtop"><div><div class="eyebrow">Property search</div><h2>Explore the market</h2></div>
       <div class="tabs">${tabs.map(t=>`<button data-tab="${t}" class="${filter.type===t?'active':''}">${t}</button>`).join('')}</div></div>
       <form id="search" class="searchfields">${select('Area in Shahdadpur','area',['All areas',...Array.from(new Set([...cityAreas,...listings.map(p=>p.neighborhood).filter(Boolean)]))],filter.area||'All areas')}
@@ -234,12 +234,12 @@
       ${field('Bedrooms','bedrooms','number','','min="0"')}
       ${field('Bathrooms','bathrooms','number','','min="0"')}
       <div class="full"><span class="eyebrow">Utilities</span><div class="row">${['Electricity','Gas','Water'].map(v=>`<label><input type="checkbox" name="utilities" value="${v}"> ${v}</label>`).join('')}</div></div>
-      <div class="full" id="seller-agreement-wrap" hidden><label class="row" style="align-items:flex-start;gap:10px"><input type="checkbox" name="seller_commission_agreed" value="yes" style="margin-top:4px"><span><strong>Seller Commission Agreement</strong><br>Main tasdeeq karta/karti hoon ke agar meri property PlotMark ke zariye sell hoti hai, to main PlotMark ko property ki final sale price ka <strong>1% commission</strong> ada karne par razamand hoon.</span></label></div>
+      <div class="full" id="seller-agreement-wrap" hidden><label class="row" style="align-items:flex-start;gap:10px"><input type="checkbox" name="seller_commission_agreed" value="yes" style="margin-top:4px"><span><strong>Seller Commission Agreement</strong><br>Main tasdeeq karta/karti hoon ke agar meri property PlotMark ke zariye sell hoti hai, to main PlotMark ko property ki final sale price ka <strong>${policy().seller}% commission</strong> ada karne par razamand hoon.</span></label></div>
       ${area('Description','description')}
       ${field('Owner / landlord contact name','owner_name','text','','required')}
       ${field('Private phone','owner_phone','tel','','required')}
       ${select('Submitter role','submitter_role',['owner','agent','landlord'])}
-      <label class="field"><span>Photos (up to 3 · max 5 MB each · auto-compressed)</span><input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
+      <label class="field"><span>Photos (up to 3 · max 10 MB each · auto-compressed)</span><input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
       </div><p id="post-error" hidden class="notice error"></p><div class="formactions"><button class="primary">Submit for review</button></div></form>`);
     const form=$('post-form');
     const refresh=()=>{const f=form.elements;const t=f.submission_type.value;f.category.innerHTML=opts(t===types[1]?categories.filter(c=>c!=='Plot'):categories,f.category.value);f.asking_price.required=f.price_mode.value!=='Contact for Price';const sale=t===types[0];$('seller-agreement-wrap').hidden=!sale;f.seller_commission_agreed.required=sale;if(!sale)f.seller_commission_agreed.checked=false;};
@@ -252,7 +252,7 @@
         if(isSale&&!f.get('seller_commission_agreed'))throw Error('Property Sale submit karne ke liye Seller Commission Agreement par razamandi dena zaroori hai.');
         if(files.length>3)throw Error('Please select at most 3 photos.');
         for(const file of files){
-          if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024)throw Error('Choose JPEG, PNG or WebP photos up to 5 MB each.');
+          if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10*1024*1024)throw Error('Choose JPEG, PNG or WebP photos up to 10 MB each.');
           const compressed=await compressPropertyPhoto(file);
           const path='pending/'+id+'/'+crypto.randomUUID()+'.'+(compressed.type==='image/webp'?'webp':'jpg');
           const {error}=await db.storage.from(cfg.pendingBucket).upload(path,compressed,{contentType:compressed.type});if(error)throw error;paths.push(path);
@@ -264,7 +264,7 @@
     };
   }
   const sections={
-    'Submissions':['submissions','submission_id',['title','category','neighborhood','address','area_value','area_unit','asking_price','price_mode','description','bedrooms','bathrooms','utilities','owner_name','owner_phone','submitter_role','status','admin_notes']],
+    'Submissions':['submissions','submission_id',['title','category','neighborhood','address','area_value','area_unit','asking_price','price_mode','description','bedrooms','bathrooms','owner_name','owner_phone','submitter_role','status','admin_notes']],
     'Properties':['properties','id',['public_id','title','category','submission_type','city','neighborhood','address','price','price_mode','area','area_unit','description','bedrooms','bathrooms','status','approval_status','is_active']],
     'Owners & contacts':['owners_contacts','owner_id',['full_name','phone','email','cnic','contact_role','notes']],
     'Property images':['property_images','image_id',['property_id','submission_id','object_path','image_url','is_cover','sort_order']],
@@ -444,7 +444,9 @@
         const result=await db.from('website_settings').upsert(
           {setting_key:'city_areas',setting_value:areas},{onConflict:'setting_key'}).select('setting_key');
         if(result.error||result.data?.length!==1)throw result.error||Error('Areas could not be saved.');
-        settings.commission_policy={...next,...enabled};settings.city_areas=cityAreas=areas;
+        const publicPolicy={...next,...enabled};
+        const publicPolicySave=await db.from('website_settings').upsert({setting_key:'commission_policy',setting_value:publicPolicy},{onConflict:'setting_key'});if(publicPolicySave.error)throw publicPolicySave.error;
+        settings.commission_policy=publicPolicy;settings.city_areas=cityAreas=areas;
         await log('update','business_settings','commission_policy');toast('Business settings saved');
       }catch(err){$('business-error').hidden=false;$('business-error').textContent=error(err);}
       finally{button.disabled=false;}
@@ -622,6 +624,11 @@
         }
         const result=row?await db.from(table).update(changes).eq(key,row[key]):await db.from(table).insert(changes);
         if(result.error)throw result.error;
+        if(section==='Submissions'&&row){
+          const publicId='PM-'+row.submission_id.replaceAll('-','').slice(0,12).toUpperCase();
+          const mapped={};for(const [source,target] of [['title','title'],['category','category'],['neighborhood','neighborhood'],['address','address'],['area_value','area'],['area_unit','area_unit'],['asking_price','price'],['price_mode','price_mode'],['description','description'],['bedrooms','bedrooms'],['bathrooms','bathrooms'],['submission_type','submission_type']])if(Object.prototype.hasOwnProperty.call(changes,source))mapped[target]=changes[source];
+          if(Object.keys(mapped).length){const sync=await db.from('properties').update(mapped).eq('public_id',publicId);if(sync.error)throw sync.error;}
+        }
         if(section==='Advertisements'){try{await refreshHomepageAd();}catch{toast('Advertisement saved, but homepage update failed.');}}
         await log(row?'update':'create',table,row?.[key]||changes[key]);modal.close();toast('Record saved');await adminPage();
       }catch(e){$('record-error').hidden=false;$('record-error').textContent=error(e);}
