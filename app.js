@@ -13,7 +13,7 @@
   const area=(label,name,value='')=>`<label class="field full"><span>${esc(label)}</span><textarea name="${esc(name)}" rows="3" maxlength="3000">${esc(value)}</textarea></label>`;
   const money=n=>new Intl.NumberFormat('en-PK',{maximumFractionDigits:0}).format(Number(n)||0);
   const logo=`<img class="brand-symbol" src="./plotmark-symbol.svg" alt="PlotMark logo" width="48" height="48">`;
-  let filter={type:'All properties',area:'',category:'',id:'',sort:'Recent'}, listings=[], settings={};
+  let filter={type:'All properties',area:'',category:'',id:'',minPrice:'',maxPrice:'',sort:'Recent'}, listings=[], settings={};
   let adminUser=null, adminSection='Overview', adminRows=[], routeSeq=0, toastTimer, sponsored=null, deferredInstallPrompt=null, installPromptShown=false;
   const publicCatalogueCacheKey='pm-public-catalogue-v1',publicSettingsCacheKey='pm-public-settings-v1';
   let offlineCatalogue=false,catalogueCachedAt=null;
@@ -204,13 +204,20 @@
       <div class="tabs">${tabs.map(t=>`<button data-tab="${t}" class="${filter.type===t?'active':''}">${t}</button>`).join('')}</div></div>
       <form id="search" class="searchfields">${select('Area in Shahdadpur','area',['All areas',...Array.from(new Set([...cityAreas,...listings.map(p=>p.neighborhood).filter(Boolean)]))],filter.area||'All areas')}
       ${select('Property type','category',['All types',...categoriesFor()],filter.category||'All types')}
-      ${field('Property ID','id','text',filter.id,'placeholder="e.g. PM-59F7F9784229"')}<button class="primary">⌕ Search</button></form></section>
+      ${field('Property ID','id','text',filter.id,'placeholder="e.g. PM-59F7F9784229"')}
+      ${field('Min budget (PKR)','min_price','number',filter.minPrice,'min="0" step="1" placeholder="Minimum"')}
+      ${field('Max budget (PKR)','max_price','number',filter.maxPrice,'min="0" step="1" placeholder="Maximum"')}<button class="primary">⌕ Search</button></form></section>
       ${adBlock()}
       <section class="collection"><div class="sectionhead"><div><div class="eyebrow">Property collection</div><h2 class="section-title">${saved?'Saved properties':'Explore properties'}</h2><p class="subtle" id="result-count"></p></div>
       ${select('Sort by','sort',['Recent','Price low to high','Price high to low'],filter.sort)}</div><div id="results"></div></section></div>`+footer();
     bindHeader();
     document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{filter.type=b.dataset.tab;filter.category='';if(saved)location.hash='home';else renderHome();});
-    $('search').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);filter.area=f.get('area')==='All areas'?'':f.get('area');filter.category=f.get('category')==='All types'?'':f.get('category');filter.id=f.get('id').trim();renderCards();};
+    $('search').onsubmit=e=>{
+      e.preventDefault();const f=new FormData(e.target);
+      const min=f.get('min_price')?Number(f.get('min_price')):null,max=f.get('max_price')?Number(f.get('max_price')):null;
+      if(min!==null&&max!==null&&min>max){toast('Maximum budget minimum budget se kam nahi ho sakta.');return;}
+      filter.area=f.get('area')==='All areas'?'':f.get('area');filter.category=f.get('category')==='All types'?'':f.get('category');filter.id=f.get('id').trim();filter.minPrice=min;filter.maxPrice=max;renderCards();
+    };
     document.querySelector('[name=sort]').onchange=e=>{filter.sort=e.target.value;renderCards();};
     renderCards();
   }
@@ -222,6 +229,8 @@
       return (filter.type==='All properties'||dbType(({ 'For sale':types[0],'For rent':types[1]})[filter.type])===dbType(t))
         &&(!filter.area||p.neighborhood===filter.area)&&(!filter.category||p.category===filter.category)
         &&(!filter.id||String(p.public_id||'').toLowerCase().includes(filter.id.toLowerCase()))
+        &&(!filter.minPrice||(p.price_mode!=='Contact for Price'&&Number(p.price)>=Number(filter.minPrice)))
+        &&(!filter.maxPrice||(p.price_mode!=='Contact for Price'&&Number(p.price)<=Number(filter.maxPrice)))
         &&(location.hash!=='#saved'||savedIds().includes(p.id));
     });
     if(filter.sort!=='Recent')list.sort((a,b)=>{
