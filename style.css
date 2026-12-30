@@ -192,3 +192,8 @@ dialog{border:1px solid var(--line);border-radius:18px;background:var(--paper);c
 .card-type-tags{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 .category-pill{background:#edf2ed;color:#36564b;border:1px solid #d9e4dc}
 @media(max-width:760px){.card-type-tags{gap:6px}.category-pill{font-size:10px}}
+
+
+.searchfields{grid-template-columns:1.2fr 1fr 1.15fr 1fr 1fr auto}
+@media(max-width:1000px){.searchfields{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.searchfields{grid-template-columns:1fr}}
