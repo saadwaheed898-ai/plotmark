@@ -90,8 +90,8 @@
     if(listings.length){
       const {data:images}=await db.from('property_images').select('property_id,image_url,is_cover,sort_order').in('property_id',listings.map(p=>p.id)).order('sort_order');
       for(const p of listings){const imgs=(images||[]).filter(i=>i.property_id===p.id&&i.image_url);p.images=imgs.sort((a,b)=>Number(b.is_cover)-Number(a.is_cover)).map(i=>i.image_url);}
-      const {data:checks}=await db.from('verification_records').select('property_id,verification_type,status').in('property_id',listings.map(p=>p.id));
-      for(const p of listings)p.verifications=(checks||[]).filter(v=>v.property_id===p.id&&v.status==='verified').map(v=>v.verification_type);
+      const {data:checks}=await db.from('public_property_verifications').select('property_id,verification_type').in('property_id',listings.map(p=>p.id));
+      for(const p of listings)p.verifications=(checks||[]).filter(v=>v.property_id===p.id&&true).map(v=>v.verification_type);
     }
   }
   async function compressPropertyPhoto(file){
