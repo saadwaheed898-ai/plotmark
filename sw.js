@@ -7,11 +7,11 @@ self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise
 self.addEventListener('fetch',e=>{
   if(e.request.method!=='GET')return;
   const u=new URL(e.request.url);
-  if(u.hostname===SUPABASE_HOST&&u.pathname.startsWith('/storage/v1/object/public/plotmark-public/')){
+  if(u.hostname===SUPABASE_HOST&&u.pathname.startsWith('/storage/v1/object/public/plotmark-public/')&&(e.request.destination==='image'||/\\.(webp|jpe?g|png)$/i.test(u.pathname))){
     e.respondWith(caches.open(MEDIA_CACHE).then(async cache=>{
       try{
         const response=await fetch(e.request);
-        if(response.ok){
+        if(response.ok||response.type==='opaque'){
           await cache.put(e.request,response.clone());
           const keys=await cache.keys();
           if(keys.length>120)await cache.delete(keys[0]);
