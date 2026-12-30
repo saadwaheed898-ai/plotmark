@@ -754,7 +754,7 @@
     const pages={
       about:{
         title:'PlotMark Ke Baare Mein',
-        intro:'PlotMark Shahdadpur ke liye aik property platform hai jahan log property for sale aur property for rent ki listings dekh sakte hain. Aap yahan apni property sale ke liye list karwa sakte hain ya rent par de sakte hain.',
+        intro:'PlotMark Shahdadpur ke liye aik property platform hai jahan log property for sale aur property for rent ki listings dekh sakte hain. Aap yahan apni property sale ke liye list kar sakte hain ya rent par de sakte hain.',
         sections:[
           ['PlotMark Kya Hai?','PlotMark ka maqsad Shahdadpur mein property dhoondne aur apni property ki listing submit karne ka aik asaan aur munazzam zariya faraham karna hai.'],
           ['Hamara Maqsad','Hum chahte hain ke buyers, sellers, tenants aur landlords ko property se mutalliq maloomat aik jagah par mil sake aur woh apni zaroorat ke mutabiq rabta kar saken.'],
