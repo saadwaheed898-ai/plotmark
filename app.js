@@ -30,7 +30,7 @@
       <div class="navlinks">${admin||window.PLOTMARK_ADMIN_PAGE?`<a href="${home}">Website</a>`:`<button type="button" class="primary nav-cta" data-nav="buy">Buy</button><button type="button" class="primary nav-cta" data-nav="sell">Sell</button><button type="button" class="primary nav-cta" data-nav="rent">Rent</button>`}</div>
       ${admin?'<button id="signout">Sign out</button>':window.PLOTMARK_ADMIN_PAGE?'':'<div class="public-actions"><button class="primary" id="post">＋ Post property</button></div>'}</nav></header>`;
   }
-  function footer(){return `<footer class="footer"><div class="container footer-inner"><div class="footer-top"><span>© PlotMark · Shahdadpur</span></div><div class="footer-links"><button type="button" id="share-app" class="share-footer">↗ Share PlotMark</button><a href="#about">About</a><a href="#contact">Contact</a><a href="#privacy">Privacy</a><a href="#terms">Terms</a></div></div></footer>`;}
+  function footer(){return `<footer class="footer"><div class="container footer-inner"><div class="footer-top"><span>© PlotMark · Shahdadpur</span></div><div class="footer-links"><button type="button" id="share-app" class="share-footer">↗ Share PlotMark</button><a href="#saved">Saved properties</a><a href="#about">About</a><a href="#contact">Contact</a><a href="#privacy">Privacy</a><a href="#terms">Terms</a></div></div></footer>`;}
   async function shareApp(){
     const shareData={title:'PlotMark Properties',text:'Explore property for sale and rent in Shahdadpur on PlotMark.',url:publicUrl};
     try{
@@ -66,8 +66,7 @@
     const now=new Date().toISOString();
     const {data}=await db.from('advertisements').select('title,media_type,media_url,starts_at,ends_at')
       .eq('status','active').lte('starts_at',now).gte('ends_at',now).order('created_at',{ascending:false}).limit(1);
-    const cached=settings.homepage_ad;
-    sponsored=data?.[0]||(cached&&cached.starts_at<=now&&cached.ends_at>=now?cached:null);
+    sponsored=data?.[0]||null;
   }
   function adBlock(){
     if(!sponsored?.media_url)return '';
@@ -105,6 +104,7 @@
       }
     }
   }
+  function isResidential(p){return ['House','Flat','Residential'].includes(String(p?.category||p?.type||'').trim());}
   function utilityBadges(p){
     const labels={Electricity:'⚡ Electricity',Gas:'🔥 Gas',Water:'💧 Water'};
     return (p.utilities||[]).filter((v,i,a)=>a.indexOf(v)===i&&labels[v]).map(v=>'<span>'+labels[v]+'</span>').join('');
@@ -172,10 +172,16 @@
         &&(!filter.id||String(p.public_id||'').toLowerCase().includes(filter.id.toLowerCase()))
         &&(location.hash!=='#saved'||savedIds().includes(p.id));
     });
-    if(filter.sort!=='Recent')list.sort((a,b)=>(filter.sort==='Price low to high'?1:-1)*((a.price_mode==='Contact for Price'?Infinity:Number(a.price))-(b.price_mode==='Contact for Price'?Infinity:Number(b.price))));
+    if(filter.sort!=='Recent')list.sort((a,b)=>{
+      const aContact=a.price_mode==='Contact for Price',bContact=b.price_mode==='Contact for Price';
+      if(aContact!==bContact)return aContact?1:-1;
+      if(aContact&&bContact)return 0;
+      const delta=(Number(a.price)||0)-(Number(b.price)||0);
+      return filter.sort==='Price low to high'?delta:-delta;
+    });
     $('result-count').textContent=list.length+' properties found';
-    if(!list.length){target.innerHTML=`<div class="empty"><div class="emptyicon">⌂</div><h3>${location.hash==='#saved'?'No saved properties':'No properties found'}</h3><p class="subtle">Try another search or submit a property for review.</p><button id="empty-post">Post property</button></div>`;$('empty-post').onclick=postForm;return;}
-    target.innerHTML='<div class="cards">'+list.map(p=>'<article class="property"><a class="property-photo" href="#property/'+encodeURIComponent(p.id)+'">'+(p.images?.[0]?'<img src="'+esc(p.images[0])+'" alt="'+esc(p.title)+'">':'<div class="placeholder">⌂</div>')+'<span class="photo-count">'+(p.images||[]).length+' photo'+((p.images||[]).length===1?'':'s')+'</span></a><div class="cardbody"><div class="card-tags"><span class="pill">'+esc(displayType(p.submission_type||p.purpose))+'</span><div class="verification-badges">'+verificationBadges(p)+'</div></div><h3>'+esc(p.title)+'</h3><p class="subtle card-location">⌖ '+esc([p.neighborhood,p.city].filter(Boolean).join(', '))+'</p><div class="property-features">'+(p.area?'<span>📐 '+esc(p.area)+' '+esc(p.area_unit||'')+'</span>':'')+(Number(p.bedrooms)>0?'<span>🛏️ '+esc(p.bedrooms)+' Beds</span>':'')+(Number(p.bathrooms)>0?'<span>🚿 '+esc(p.bathrooms)+' Baths</span>':'')+utilityBadges(p)+'</div><div class="card-price-row"><div class="price">'+esc(price(p))+'</div><button class="card-save" data-save="'+esc(p.id)+'">'+(savedIds().includes(p.id)?'♥':'♡')+'</button></div>'+(pricePerSqFt(p)?'<p class="per-sqft">'+esc(pricePerSqFt(p))+'</p>':'')+'<a class="card-details-link" href="#property/'+encodeURIComponent(p.id)+'">View property details <span>→</span></a></div></article>').join('')+'</div>';
+    if(!list.length){target.innerHTML=`<div class="empty"><div class="emptyicon">⌂</div><h3>${location.hash==='#saved'?'No saved properties':'No properties found'}</h3><p class="subtle">Try another search or submit a property for review.</p><button id="empty-post">Post property</button></div>`;$('empty-post').onclick=()=>postForm(filter.type==='For rent'?types[1]:types[0]);return;}
+    target.innerHTML='<div class="cards">'+list.map(p=>'<article class="property"><a class="property-photo" href="#property/'+encodeURIComponent(p.id)+'">'+(p.images?.[0]?'<img src="'+esc(p.images[0])+'" alt="'+esc(p.title)+'">':'<div class="placeholder">⌂</div>')+'<span class="photo-count">'+(p.images||[]).length+' photo'+((p.images||[]).length===1?'':'s')+'</span></a><div class="cardbody"><div class="card-tags"><div class="card-type-tags"><span class="pill">'+esc(displayType(p.submission_type||p.purpose))+'</span><span class="pill category-pill">'+esc(p.category||p.type||'Property')+'</span></div><div class="verification-badges">'+verificationBadges(p)+'</div></div><h3>'+esc(p.title)+'</h3><p class="subtle card-location">⌖ '+esc([p.neighborhood,p.city].filter(Boolean).join(', '))+'</p><div class="property-features">'+(p.area?'<span>📐 '+esc(p.area)+' '+esc(p.area_unit||'')+'</span>':'')+(isResidential(p)&&Number(p.bedrooms)>0?'<span>🛏️ '+esc(p.bedrooms)+' Beds</span>':'')+(isResidential(p)&&Number(p.bathrooms)>0?'<span>🚿 '+esc(p.bathrooms)+' Baths</span>':'')+utilityBadges(p)+'</div><div class="card-price-row"><div class="price">'+esc(price(p))+'</div><button class="card-save" data-save="'+esc(p.id)+'">'+(savedIds().includes(p.id)?'♥':'♡')+'</button></div>'+(pricePerSqFt(p)?'<p class="per-sqft">'+esc(pricePerSqFt(p))+'</p>':'')+'<a class="card-details-link" href="#property/'+encodeURIComponent(p.id)+'">View property details <span>→</span></a></div></article>').join('')+'</div>';
     target.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>toggleSave(b.dataset.save));
   }
   function verificationBadges(p){
@@ -193,7 +199,7 @@
     if(!p){app.innerHTML=header()+'<div class="container collection"><a href="#home">← Back to properties</a><div class="empty"><h3>Property unavailable</h3><p class="subtle">This listing may no longer be active.</p></div></div>'+footer();bindHeader();return;}
     const images=(p.images||[]).filter(Boolean);
     const facts=[['Property type',p.category||p.type||'—'],['Purpose',displayType(p.submission_type||p.purpose)],['Location',[p.neighborhood,p.city].filter(Boolean).join(', ')||'—']];
-    const featureChips='<div class="property-features detail-feature-chips">'+(p.area?'<span>📐 '+esc(p.area)+' '+esc(p.area_unit||'')+'</span>':'')+(Number(p.bedrooms)>0?'<span>🛏️ '+esc(p.bedrooms)+' Beds</span>':'')+(Number(p.bathrooms)>0?'<span>🚿 '+esc(p.bathrooms)+' Baths</span>':'')+utilityBadges(p)+'</div>';
+    const featureChips='<div class="property-features detail-feature-chips">'+(p.area?'<span>📐 '+esc(p.area)+' '+esc(p.area_unit||'')+'</span>':'')+(isResidential(p)&&Number(p.bedrooms)>0?'<span>🛏️ '+esc(p.bedrooms)+' Beds</span>':'')+(isResidential(p)&&Number(p.bathrooms)>0?'<span>🚿 '+esc(p.bathrooms)+' Baths</span>':'')+utilityBadges(p)+'</div>';
     const gallery=images.length?'<div class="detail-gallery" data-gallery><div class="gallery-viewport"><div class="gallery-track">'+images.map((u,i)=>'<div class="gallery-slide"><img src="'+esc(u)+'" alt="'+esc(p.title)+' — photo '+(i+1)+'" draggable="false"></div>').join('')+'</div></div>'+(images.length>1?'<button class="gallery-arrow gallery-prev" type="button" data-gallery-prev aria-label="Previous photo">‹</button><button class="gallery-arrow gallery-next" type="button" data-gallery-next aria-label="Next photo">›</button><div class="gallery-dots">'+images.map((u,i)=>'<button type="button" class="gallery-dot '+(i===0?'active':'')+'" data-gallery-dot="'+i+'" aria-label="Show photo '+(i+1)+'" aria-current="'+(i===0?'true':'false')+'"></button>').join('')+'</div>':'')+'<span class="gallery-count"><span data-gallery-current>1</span> / '+images.length+'</span></div>':'<div class="detail-gallery detail-no-photo"><div class="placeholder">⌂</div><span>No photos available</span></div>';
     app.innerHTML=header()+'<main class="container detail-page"><nav class="detail-breadcrumb"><a href="#home">← Back to properties</a><span>Property ID: <strong>'+esc(p.public_id||'—')+'</strong></span></nav>'+gallery+adBlock()+
       '<section class="detail-heading"><div class="detail-tags"><span class="pill">'+esc(displayType(p.submission_type||p.purpose))+'</span></div><div class="verification-badges detail-verification-badges">'+verificationBadges(p)+'</div><h1>'+esc(p.title)+'</h1><p class="detail-location">⌖ '+esc([p.neighborhood,p.city].filter(Boolean).join(', ')||'Shahdadpur')+'</p></section>'+
@@ -245,7 +251,7 @@
       ${field('Size','area','number','','required min="0.01" step="any"')}
       ${select('Unit','area_unit',['sq ft','sq yd','marla','kanal','acre'])}
       ${select('Price display','price_mode',['Exact','Negotiable','Contact for Price'])}
-      ${field('Asking price (PKR)','asking_price','number','','min="0" step="any"')}
+      ${field('Asking price (PKR)','asking_price','number','','min="1" step="any"')}
       <div class="full" id="residential-fields">
       ${field('Bedrooms','bedrooms','number','','min="0"')}
       ${field('Bathrooms','bathrooms','number','','min="0"')}
@@ -267,6 +273,7 @@
       try{
         const isSale=f.get('submission_type')===types[0];
         if(isSale&&!f.get('seller_commission_agreed'))throw Error('Property Sale submit karne ke liye Seller Commission Agreement par razamandi dena zaroori hai.');
+        if(f.get('price_mode')!=='Contact for Price'&&!(Number(f.get('asking_price'))>0))throw Error('Exact ya Negotiable price ke liye PKR amount zero se zyada enter karein.');
         if(files.length>3)throw Error('Please select at most 3 photos.');
         for(const file of files){
           if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10*1024*1024)throw Error('Choose JPEG, PNG or WebP photos up to 10 MB each.');
