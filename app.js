@@ -377,8 +377,11 @@
       const [table,key]=sections[current];
       let query=db.from(table).select('*');
       if(table==='submissions'||table==='properties')query=query.in('submission_type',['Sale','Rent']);
-      const {data,error:e}=await query.limit(500);
-      if(e)throw e;
+      const data=await fetchAllAdminRows(()=>{
+        let paged=db.from(table).select('*');
+        if(table==='submissions'||table==='properties')paged=paged.in('submission_type',['Sale','Rent']);
+        return paged;
+      });
       if(current!==adminSection)return;
       adminRows=data||[];
       if(current==='Submissions'&&adminRows.length){
@@ -557,7 +560,7 @@
       $('records').innerHTML=rows.length?rows.map(r=>`<article class="record"><strong>${esc(r.title||r.name||r.full_name||r.advertiser_name||r.setting_key||r.action||r[key])}</strong>
         ${section==='Submissions'?'<div style="display:flex;flex-wrap:wrap;gap:7px;margin:10px 0">'+statusChip(r.status)+' '+statusChip(r._listingState)+'</div>':section==='Properties'?'<div style="display:flex;flex-wrap:wrap;gap:7px;margin:10px 0">'+statusChip(r.approval_status)+' '+statusChip(r.is_active?(r.status==='Available'?'Active':r.status):'Inactive')+'</div>':''}
         <p class="subtle">${fields.slice(0,5).filter(k=>r[k]!=null).map(k=>esc(k.replaceAll('_',' '))+': '+esc(typeof r[k]==='object'?JSON.stringify(r[k]):r[k])).join(' · ')}</p>
-        <div class="formactions">${section==='Submissions'?'<button data-action="review">Review</button><button data-action="edit">Correct details</button><button data-action="verifications">Verifications</button>':section==='Activity logs'?'':'<button data-action="edit">Edit</button>'}${['Properties','Property images'].includes(section)?'<button type="button" data-action="delete" class="danger">Delete</button>':''}</div></article>`).join(''):'<p class="notice">No records found.</p>';
+        <div class="formactions">${section==='Submissions'?'<button data-action="review">Review</button><button data-action="edit">Correct details</button><button data-action="verifications">Verifications</button>':section==='Activity logs'?'':'<button data-action="edit">Edit</button>'}${['Properties','Property images','Advertisements'].includes(section)?'<button type="button" data-action="delete" class="danger">Delete</button>':''}</div></article>`).join(''):'<p class="notice">No records found.</p>';
       [...$('records').querySelectorAll('.record')].forEach((el,i)=>{
         el.querySelector('[data-action="review"]')?.addEventListener('click',()=>review(rows[i]));
         el.querySelector('[data-action="verifications"]')?.addEventListener('click',()=>manageSubmissionVerifications(rows[i]));
@@ -583,13 +586,13 @@
   function addSubmissionVerification(submission,type){
     const labels={phone:'Contact Verification',documents:'Documents Verification',physical_visit:'Physical Visit'};
     openModal('Add '+labels[type],`<form id="verification-add-form">${select('Status','status',['pending','verified','rejected'],'pending')}${area('Admin notes','notes','','') }<p id="verification-add-error" class="notice error" hidden></p><div class="formactions"><button class="primary">Save verification</button></div></form>`);
-    $('verification-add-form').onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target),status=fd.get('status');const btn=e.target.querySelector('button.primary');btn.disabled=true;try{const result=await db.from('verification_records').insert({submission_id:submission.submission_id,verification_type:type,status,notes:fd.get('notes')||null,verified_by:status==='verified'?adminUser.id:null,verified_at:status==='verified'?new Date().toISOString():null});if(result.error)throw result.error;await log('create','verification_records',submission.submission_id);await manageSubmissionVerifications(submission);}catch(err){const el=$('verification-add-error');el.hidden=false;el.textContent=error(err);btn.disabled=false;}};
+    $('verification-add-form').onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target),status=fd.get('status');const btn=e.target.querySelector('button.primary');btn.disabled=true;try{const publicId='PM-'+submission.submission_id.replaceAll('-','').slice(0,12).toUpperCase();const property=await db.from('properties').select('id').eq('public_id',publicId).maybeSingle();if(property.error)throw property.error;const result=await db.from('verification_records').insert({submission_id:submission.submission_id,property_id:property.data?.id||null,verification_type:type,status,notes:fd.get('notes')||null,verified_by:status==='verified'?adminUser.id:null,verified_at:status==='verified'?new Date().toISOString():null});if(result.error)throw result.error;await log('create','verification_records',submission.submission_id);await manageSubmissionVerifications(submission);}catch(err){const el=$('verification-add-error');el.hidden=false;el.textContent=error(err);btn.disabled=false;}};
   }
   async function deleteAdminRecord(section,row){
-    const label=section==='Properties'?(row.public_id||row.title||row.id):'this property photo';
+    const label=section==='Properties'?(row.public_id||row.title||row.id):section==='Advertisements'?(row.title||row.advertiser_name||row.ad_id):'this property photo';
     if(!window.confirm(section==='Properties'
       ?'Permanently delete '+label+'? Its property photos will also be removed from Supabase Storage. Deal history and the original submission record will be retained.'
-      :'Permanently delete this photo and its Supabase Storage file?'))return;
+      :section==='Advertisements'?'Permanently delete advertisement '+label+' and its uploaded media?':'Permanently delete this photo and its Supabase Storage file?'))return;
     try{
       if(section==='Property images'){
         if(!row.object_path)throw Error('Storage object path is missing; deletion stopped to avoid leaving an untracked file.');
@@ -597,6 +600,13 @@
         if(removed.error)throw removed.error;
         const result=await db.from('property_images').delete().eq('image_id',row.image_id);
         if(result.error)throw result.error;
+      }else if(section==='Advertisements'){
+        const url=String(row.media_url||'');
+        const marker='/storage/v1/object/public/'+cfg.publicBucket+'/';
+        const at=url.indexOf(marker);
+        if(at>=0){const path=decodeURIComponent(url.slice(at+marker.length));const removed=await db.storage.from(cfg.publicBucket).remove([path]);if(removed.error)throw removed.error;}
+        const deleted=await db.from('advertisements').delete().eq('ad_id',row.ad_id);
+        if(deleted.error)throw deleted.error;
       }else if(section==='Properties'){
         const {data:images,error:imageError}=await db.from('property_images').select('object_path,submission_id').eq('property_id',row.id);
         if(imageError)throw imageError;
@@ -619,7 +629,7 @@
         if(result.error)throw result.error;
       }else return;
       await log('delete',section==='Properties'?'properties':'property_images',section==='Properties'?row.id:row.image_id);
-      toast(section==='Properties'?'Listing deleted; its stored photos were removed.':'Photo and stored file deleted.');
+      toast(section==='Properties'?'Listing deleted; its stored photos were removed.':section==='Advertisements'?'Advertisement and uploaded media deleted.':'Photo and stored file deleted.');
       await adminPage();
     }catch(err){
       toast('Delete failed: '+error(err));
@@ -666,8 +676,15 @@
         const file=f.get('media_file');
         if(file?.size){
           if(!['image/jpeg','image/png','image/webp','video/mp4'].includes(file.type))throw Error('Use a JPEG, PNG, WebP or MP4 file.');
-          if(file.size>(section==='Property images'?5:20)*1024*1024)throw Error(section==='Property images'?'Property photos must be up to 5 MB each.':'Advertisement media must be up to 20 MB.');
+          if(file.size>(section==='Property images'?10:20)*1024*1024)throw Error(section==='Property images'?'Property photos must be up to 10 MB each.':'Advertisement media must be up to 20 MB.');
           if(section==='Property images'&&file.type==='video/mp4')throw Error('Property images must be photos.');
+          if(section==='Property images'&&!row){
+            const propertyId=String(f.get('property_id')||'').trim();
+            if(!propertyId)throw Error('Select the property before uploading its photo.');
+            const existingCount=await db.from('property_images').select('image_id',{count:'exact',head:true}).eq('property_id',propertyId);
+            if(existingCount.error)throw existingCount.error;
+            if((existingCount.count||0)>=3)throw Error('A listing can have a maximum of 3 photos.');
+          }
           const uploadFile=section==='Property images'?await compressPropertyPhoto(file):file;
           const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','video/mp4':'mp4'}[uploadFile.type]||'jpg';
           const path='media/'+crypto.randomUUID()+'.'+ext;
@@ -687,6 +704,14 @@
         }
         const result=row?await db.from(table).update(changes).eq(key,row[key]):await db.from(table).insert(changes);
         if(result.error)throw result.error;
+        if(file?.size&&row&&section==='Property images'&&row.object_path&&changes.object_path!==row.object_path){
+          const oldFile=await db.storage.from(cfg.publicBucket).remove([row.object_path]);
+          if(oldFile.error)console.warn('Old listing photo cleanup needs review:',oldFile.error);
+        }
+        if(file?.size&&row&&section==='Advertisements'&&row.media_url&&changes.media_url!==row.media_url){
+          const oldUrl=String(row.media_url),marker='/storage/v1/object/public/'+cfg.publicBucket+'/',at=oldUrl.indexOf(marker);
+          if(at>=0){const oldPath=decodeURIComponent(oldUrl.slice(at+marker.length));const oldFile=await db.storage.from(cfg.publicBucket).remove([oldPath]);if(oldFile.error)console.warn('Old advertisement media cleanup needs review:',oldFile.error);}
+        }
         if(section==='Submissions'&&row){
           const publicId='PM-'+row.submission_id.replaceAll('-','').slice(0,12).toUpperCase();
           const mapped={};for(const [source,target] of [['title','title'],['category','category'],['neighborhood','neighborhood'],['address','address'],['area_value','area'],['area_unit','area_unit'],['asking_price','price'],['price_mode','price_mode'],['description','description'],['bedrooms','bedrooms'],['bathrooms','bathrooms'],['submission_type','submission_type']])if(Object.prototype.hasOwnProperty.call(changes,source))mapped[target]=changes[source];
