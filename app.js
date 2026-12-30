@@ -204,7 +204,7 @@
       <div class="tabs">${tabs.map(t=>`<button data-tab="${t}" class="${filter.type===t?'active':''}">${t}</button>`).join('')}</div></div>
       <form id="search" class="searchfields">${select('Area in Shahdadpur','area',['All areas',...Array.from(new Set([...cityAreas,...listings.map(p=>p.neighborhood).filter(Boolean)]))],filter.area||'All areas')}
       ${select('Property type','category',['All types',...categoriesFor()],filter.category||'All types')}
-      ${field('Property ID','id','text',filter.id,'placeholder="e.g. PM-000001"')}<button class="primary">⌕ Search</button></form></section>
+      ${field('Property ID','id','text',filter.id,'placeholder="e.g. PM-59F7F9784229"')}<button class="primary">⌕ Search</button></form></section>
       ${adBlock()}
       <section class="collection"><div class="sectionhead"><div><div class="eyebrow">Property collection</div><h2 class="section-title">${saved?'Saved properties':'Explore properties'}</h2><p class="subtle" id="result-count"></p></div>
       ${select('Sort by','sort',['Recent','Price low to high','Price high to low'],filter.sort)}</div><div id="results"></div></section></div>`+footer();
