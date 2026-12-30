@@ -569,6 +569,7 @@
     const [table,key,fields]=sections[section];
     const inputs=fields.map(k=>{
       const value=row?.[k]??'';
+      if(k==='neighborhood')return select('Area / neighborhood',k,[...new Set([...cityAreas,...(value?[String(value)]:[])])],value);
       if(bools.includes(k))return select(k.replaceAll('_',' '),k,['true','false'],String(value===''?true:value));
       if(k==='setting_value'||k==='contact_role')return area(k.replaceAll('_',' '),k,value===''?'':JSON.stringify(value));
       if(enums[k]&&!(k==='status'||k==='category'||k==='verification_status'))return select(k.replaceAll('_',' '),k,enums[k],value);
