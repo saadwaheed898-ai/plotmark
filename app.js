@@ -134,7 +134,7 @@
   }
   function offlineCatalogueNotice(){
     const when=catalogueCachedAt?new Date(catalogueCachedAt).toLocaleString():'an earlier visit';
-    return '<div class="notice" role="status">You are offline. Showing the last saved public listings from '+esc(when)+'. Prices and availability may have changed; contact PlotMark to confirm.</div>';
+    return '<div class="notice" role="status">You are offline. Showing up to 200 of the most recently saved public listings from '+esc(when)+'. Prices and availability may have changed; contact PlotMark to confirm.</div>';
   }
   function isResidential(p){return ['House','Flat','Residential'].includes(String(p?.category||p?.type||'').trim());}
   function canShowBathrooms(p){return String(p?.category||p?.type||'').trim()!=='Plot';}
