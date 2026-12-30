@@ -427,14 +427,14 @@
       ${field('Landlord rate (%)','landlord','number',cp.landlord,'required min="0" max="100" step="0.01"')}
       ${select('Tenant commission','tenant_enabled',['On','Off'],cp.tenant_enabled?'On':'Off')}
       ${field('Tenant rate (%)','tenant','number',cp.tenant,'required min="0" max="100" step="0.01"')}
-      ${area('Shahdadpur areas — one per line','areas',cityAreas.join('\\n'))}</div>
+      ${area('Shahdadpur areas — one per line','areas',cityAreas.join('\n'))}</div>
       <p id="business-error" class="notice error" hidden></p><div class="formactions"><button class="primary">Save settings</button></div></form>`;
     $('business-form').onsubmit=async e=>{
       e.preventDefault();const form=e.target,button=form.querySelector('button'),f=new FormData(form);button.disabled=true;
       try{
         const next=Object.fromEntries(['seller','buyer','landlord','tenant'].map(k=>[k,Number(f.get(k))]));
         const enabled=Object.fromEntries(['seller','buyer','landlord','tenant'].map(k=>[k+'_enabled',f.get(k+'_enabled')==='On']));
-        const lines=k=>[...new Set(String(f.get(k)).split(/\\r?\\n/).map(v=>v.trim()).filter(Boolean))];
+        const lines=k=>[...new Set(String(f.get(k)).split(/\r?\n/).map(v=>v.trim()).filter(Boolean))];
         const areas=lines('areas');if(!areas.length)throw Error('Add at least one area.');
         for(const [transaction,payer,key] of [['Sale','Seller','seller'],['Sale','Buyer','buyer'],['Rent','Landlord','landlord'],['Rent','Tenant','tenant']]){
           const result=await db.from('commission_settings').update({commission_type:'percentage',commission_value:next[key],is_enabled:enabled[key+'_enabled']})
