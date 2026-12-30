@@ -20,7 +20,7 @@
   let categories=['Plot','House','Shop','Office','Residential','Commercial'];
   let cityAreas=["Janipura","Ali Chok","Hala Chok","hardaspura","Jatiya town","azeem bhatti chok","syed mohala","Gulshan-E-iqbal","kabeer town","Sawai Road","Tando Adam Chowk","Shah Latif Colony","Abro Mohala","Maldasi Road","Insaf City","Society","Madarsa Road","Rajput Colony","Mughal Para","Hala Road","Eidgah Road","Muhajir Colony","Somer faqir","Nawabshah Road","Mai Sohni"];
   const defaultPolicy={seller:1,buyer:0,landlord:0,tenant:0};
-  const dbType=t=>({'Property Sale':'Sale','Property Rent':'Rent'}[t]||t);
+  const dbType=t=>({'Property for Sale':'Sale','Property for Rent':'Rent','Property Sale':'Sale','Property Rent':'Rent','Sale':'Sale','Rent':'Rent'}[String(t||'').trim()]||t);
   const displayType=t=>({Sale:types[0],Rent:types[1]}[t]||t);
   function toast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,4000);}
   function error(e){return e?.message||String(e||'Please try again.');}
