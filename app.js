@@ -30,7 +30,7 @@
       <div class="navlinks">${admin||window.PLOTMARK_ADMIN_PAGE?`<a href="${home}">Website</a>`:`<button type="button" class="primary nav-cta" data-nav="buy">Buy</button><button type="button" class="primary nav-cta" data-nav="sell">Sell</button><button type="button" class="primary nav-cta" data-nav="rent">Rent</button>`}</div>
       ${admin?'<button id="signout">Sign out</button>':window.PLOTMARK_ADMIN_PAGE?'':'<div class="public-actions"><button class="primary" id="post">＋ Post property</button></div>'}</nav></header>`;
   }
-  function footer(){const phone=String(settings.contact_phone||'').trim(),email=String(settings.contact_email||'').trim();return `<footer class="footer"><div class="container footer-inner"><div class="footer-top"><span>© PlotMark · Shahdadpur</span></div><div class="footer-links"><button type="button" id="share-app" class="share-footer">↗ Share PlotMark</button>${phone?`<a href="tel:${esc(phone)}">${esc(phone)}</a>`:''}${email?`<a href="mailto:${esc(email)}">${esc(email)}</a>`:''}<a href="#about">About</a><a href="#contact">Contact</a><a href="#privacy">Privacy</a><a href="#terms">Terms</a></div></div></footer>`;}
+  function footer(){return `<footer class="footer"><div class="container footer-inner"><div class="footer-top"><span>© PlotMark · Shahdadpur</span></div><div class="footer-links"><button type="button" id="share-app" class="share-footer">↗ Share PlotMark</button><a href="#about">About</a><a href="#contact">Contact</a><a href="#privacy">Privacy</a><a href="#terms">Terms</a></div></div></footer>`;}
   async function shareApp(){
     const shareData={title:'PlotMark Properties',text:'Explore property for sale and rent in Shahdadpur on PlotMark.',url:publicUrl};
     try{
@@ -578,11 +578,11 @@
   function info(page){
     const text={
       about:['About PlotMark','PlotMark helps buyers, renters and property owners explore the Shahdadpur property market. Listings are reviewed by the PlotMark team before publication.'],
-      contact:['Contact PlotMark',`For property inquiries, use the WhatsApp button on a listing. ${settings.contact_phone?'Phone: '+settings.contact_phone+'. ':''}${settings.contact_email?'Email: '+settings.contact_email+'. ':''}${settings.whatsapp_number?'WhatsApp: +'+settings.whatsapp_number+'. ':''}`],
+      contact:['Contact PlotMark',`For general questions or assistance, contact the PlotMark team using the details below.`],
       privacy:['Privacy','Private owner contact details and internal review information are intended for the PlotMark team. Property submissions are reviewed before publication.'],
       terms:['Terms and conditions','Property information is supplied by submitters and should be independently verified before any transaction. Contact PlotMark for current availability and details.']
     }[page];
-    app.innerHTML=header()+`<main class="container collection"><a href="#home">← Home</a><h1 class="section-title">${esc(text[0])}</h1><p class="subtle">${esc(text[1])}</p></main>`+footer();bindHeader();
+    const contactDetails=page==='contact'?(()=>{const phone=String(settings.contact_phone||'').trim(),email=String(settings.contact_email||'').trim(),wa=String(settings.whatsapp_number||'').replace(/\\D/g,'');const message=encodeURIComponent('Assalam-o-Alaikum, I want to contact PlotMark. Please assist me.');return `<div class="contact-panel" style="margin-top:20px;display:grid;gap:14px"><h3>Get in touch</h3>${wa?`<a class="primary" style="display:inline-block;text-align:center;text-decoration:none;padding:14px 18px;border-radius:10px" href="https://wa.me/${esc(wa)}?text=${message}" target="_blank" rel="noopener">Contact us on WhatsApp</a>`:''}${phone?`<p><strong>Phone:</strong> <a href="tel:${esc(phone)}">${esc(phone)}</a></p>`:''}${email?`<p><strong>Email:</strong> <a href="mailto:${esc(email)}">${esc(email)}</a></p>`:''}${!wa&&!phone&&!email?'<p class="subtle">Contact details are not available yet.</p>':''}</div>`;})():'';app.innerHTML=header()+`<main class="container collection"><a href="#home">← Home</a><h1 class="section-title">${esc(text[0])}</h1><p class="subtle">${esc(text[1])}</p>${contactDetails}</main>`+footer();bindHeader();
   }
   async function route(){
     const seq=++routeSeq;const hash=location.hash.slice(1)||'home';
