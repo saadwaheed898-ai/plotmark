@@ -14,6 +14,7 @@
   const money=n=>new Intl.NumberFormat('en-PK',{maximumFractionDigits:0}).format(Number(n)||0);
   const logo=`<img class="brand-symbol" src="./plotmark-symbol.svg" alt="PlotMark logo" width="48" height="48">`;
   let filter={type:'All properties',area:'',category:'',id:'',minPrice:'',maxPrice:'',sort:'Recent'}, listings=[], settings={};
+  let listingPage=1;const listingPageSize=12;
   let adminUser=null, adminSection='Overview', adminRows=[], routeSeq=0, toastTimer, sponsored=null, deferredInstallPrompt=null, installPromptShown=false;
   const publicCatalogueCacheKey='pm-public-catalogue-v1',publicSettingsCacheKey='pm-public-settings-v1';
   let offlineCatalogue=false,catalogueCachedAt=null;
@@ -211,14 +212,14 @@
       <section class="collection"><div class="sectionhead"><div><div class="eyebrow">Property collection</div><h2 class="section-title">${saved?'Saved properties':'Explore properties'}</h2><p class="subtle" id="result-count"></p></div>
       ${select('Sort by','sort',['Recent','Price low to high','Price high to low'],filter.sort)}</div><div id="results"></div></section></div>`+footer();
     bindHeader();
-    document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{filter.type=b.dataset.tab;filter.category='';if(saved)location.hash='home';else renderHome();});
+    document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{filter.type=b.dataset.tab;filter.category='';listingPage=1;if(saved)location.hash='home';else renderHome();});
     $('search').onsubmit=e=>{
       e.preventDefault();const f=new FormData(e.target);
       const min=f.get('min_price')?Number(f.get('min_price')):null,max=f.get('max_price')?Number(f.get('max_price')):null;
       if(min!==null&&max!==null&&min>max){toast('Maximum budget minimum budget se kam nahi ho sakta.');return;}
-      filter.area=f.get('area')==='All areas'?'':f.get('area');filter.category=f.get('category')==='All types'?'':f.get('category');filter.id=f.get('id').trim();filter.minPrice=min;filter.maxPrice=max;renderCards();
+      filter.area=f.get('area')==='All areas'?'':f.get('area');filter.category=f.get('category')==='All types'?'':f.get('category');filter.id=f.get('id').trim();filter.minPrice=min;filter.maxPrice=max;listingPage=1;renderCards();
     };
-    document.querySelector('[name=sort]').onchange=e=>{filter.sort=e.target.value;renderCards();};
+    document.querySelector('[name=sort]').onchange=e=>{filter.sort=e.target.value;listingPage=1;renderCards();};
     renderCards();
   }
   function categoriesFor(){return categories.filter(c=>!(filter.type==='For rent'&&c==='Plot'));}
@@ -241,8 +242,12 @@
       return filter.sort==='Price low to high'?delta:-delta;
     });
     $('result-count').textContent=list.length+' properties found';
-    if(!list.length){target.innerHTML=`<div class="empty"><div class="emptyicon">⌂</div><h3>${location.hash==='#saved'?'No saved properties':'No properties found'}</h3><p class="subtle">Try another search or submit a property for review.</p><button id="empty-post">Post property</button></div>`;$('empty-post').onclick=()=>postForm(filter.type==='For rent'?types[1]:types[0]);return;}
-    target.innerHTML='<div class="cards">'+list.map(p=>'<article class="property"><a class="property-photo" href="#property/'+encodeURIComponent(p.id)+'">'+(p.images?.[0]?'<img src="'+esc(p.images[0])+'" alt="'+esc(p.title)+'" loading="lazy" decoding="async">':'<div class="placeholder">⌂</div>')+'<span class="photo-count">'+(p.images||[]).length+' photo'+((p.images||[]).length===1?'':'s')+'</span></a><div class="cardbody"><div class="card-tags"><div class="card-type-tags"><span class="pill">'+esc(displayType(p.submission_type||p.purpose))+'</span><span class="pill category-pill">'+esc(p.category||p.type||'Property')+'</span></div><div class="verification-badges">'+verificationBadges(p)+'</div></div><h3>'+esc(p.title)+'</h3><p class="subtle card-location">⌖ '+esc([p.neighborhood,p.city].filter(Boolean).join(', '))+'</p><div class="property-features">'+(p.area?'<span>📐 '+esc(p.area)+' '+esc(p.area_unit||'')+'</span>':'')+(isResidential(p)&&Number(p.bedrooms)>0?'<span>🛏️ '+esc(p.bedrooms)+' Beds</span>':'')+(canShowBathrooms(p)&&Number(p.bathrooms)>0?'<span>🚿 '+esc(p.bathrooms)+' Baths</span>':'')+utilityBadges(p)+'</div><div class="card-price-row"><div class="price">'+esc(price(p))+'</div><button class="card-save" data-save="'+esc(p.id)+'">'+(savedIds().includes(p.id)?'♥':'♡')+'</button></div>'+(pricePerSqFt(p)?'<p class="per-sqft">'+esc(pricePerSqFt(p))+'</p>':'')+'<a class="card-details-link" href="#property/'+encodeURIComponent(p.id)+'">View property details <span>→</span></a></div></article>').join('')+'</div>';
+    if(!list.length){listingPage=1;target.innerHTML=`<div class="empty"><div class="emptyicon">⌂</div><h3>${location.hash==='#saved'?'No saved properties':'No properties found'}</h3><p class="subtle">Try another search or submit a property for review.</p><button id="empty-post">Post property</button></div>`;$('empty-post').onclick=()=>postForm(filter.type==='For rent'?types[1]:types[0]);return;}
+    const totalPages=Math.max(1,Math.ceil(list.length/listingPageSize));
+    listingPage=Math.min(listingPage,totalPages);
+    const pageItems=list.slice((listingPage-1)*listingPageSize,listingPage*listingPageSize);
+    target.innerHTML='<div class="cards">'+pageItems.map(p=>'<article class="property"><a class="property-photo" href="#property/'+encodeURIComponent(p.id)+'">'+(p.images?.[0]?'<img src="'+esc(p.images[0])+'" alt="'+esc(p.title)+'" loading="lazy" decoding="async">':'<div class="placeholder">⌂</div>')+'<span class="photo-count">'+(p.images||[]).length+' photo'+((p.images||[]).length===1?'':'s')+'</span></a><div class="cardbody"><div class="card-tags"><div class="card-type-tags"><span class="pill">'+esc(displayType(p.submission_type||p.purpose))+'</span><span class="pill category-pill">'+esc(p.category||p.type||'Property')+'</span></div><div class="verification-badges">'+verificationBadges(p)+'</div></div><h3>'+esc(p.title)+'</h3><p class="subtle card-location">⌖ '+esc([p.neighborhood,p.city].filter(Boolean).join(', '))+'</p><div class="property-features">'+(p.area?'<span>📐 '+esc(p.area)+' '+esc(p.area_unit||'')+'</span>':'')+(isResidential(p)&&Number(p.bedrooms)>0?'<span>🛏️ '+esc(p.bedrooms)+' Beds</span>':'')+(canShowBathrooms(p)&&Number(p.bathrooms)>0?'<span>🚿 '+esc(p.bathrooms)+' Baths</span>':'')+utilityBadges(p)+'</div><div class="card-price-row"><div class="price">'+esc(price(p))+'</div><button class="card-save" data-save="'+esc(p.id)+'">'+(savedIds().includes(p.id)?'♥':'♡')+'</button></div>'+(pricePerSqFt(p)?'<p class="per-sqft">'+esc(pricePerSqFt(p))+'</p>':'')+'<a class="card-details-link" href="#property/'+encodeURIComponent(p.id)+'">View property details <span>→</span></a></div></article>').join('')+'</div>'+(totalPages>1?'<div class="listing-pagination"><span>Showing '+((listingPage-1)*listingPageSize+1)+'–'+Math.min(listingPage*listingPageSize,list.length)+' of '+list.length+' properties · Page '+listingPage+' of '+totalPages+'</span><div><button type="button" class="secondary" data-list-page="prev" '+(listingPage===1?'disabled':'')+'>Previous</button><button type="button" class="secondary" data-list-page="next" '+(listingPage===totalPages?'disabled':'')+'>Next</button></div></div>':'');
+    target.querySelectorAll('[data-list-page]').forEach(button=>button.onclick=()=>{listingPage=button.dataset.listPage==='prev'?Math.max(1,listingPage-1):Math.min(totalPages,listingPage+1);renderCards();});
     target.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>toggleSave(b.dataset.save));
     target.querySelectorAll('.property-photo img').forEach(img=>img.addEventListener('error',()=>{
       const placeholder=document.createElement('div');placeholder.className='placeholder';placeholder.textContent='⌂';img.replaceWith(placeholder);
