@@ -132,7 +132,7 @@
     const isHome=!location.hash||location.hash==='#home';
     const tabs=['All properties','For sale','For rent'];
     const cp=policy();
-    app.innerHTML=header()+`<section class="hero"><div class="container"><h1>Apni Pasand Ki<br><em>Property Talaash Karein</em></h1><p>Shahdadpur mein ghar, plots aur kiraye ki properties dekhein. PlotMark ki team har listing ko review karne ke baad public ke liye publish karti hai.</p><div class="trust"><span>Admin ki jaanch ke baad listings</span><span>Aapki zaati rabta maloomat mehfooz</span><span>Property Sale par sirf Seller se 1% commission — Buyer se koi commission nahi</span></div></div></section>
+    app.innerHTML=header()+`<section class="hero"><div class="container"><h1>Apni Pasand Ki<br><em>Property Talaash Karein</em></h1><p>Shahdadpur mein ghar, plots aur kiraye ki properties dekhein. PlotMark ki team har listing ko review karne ke baad public ke liye publish karti hai.</p><div class="trust"><span>Admin ki jaanch ke baad listings</span><span>Aapki zaati rabta maloomat mehfooz</span><span>Property Sale par commission policy admin settings ke mutabiq</span></div></div></section>
       <div class="container"><section class="searchbox"><div class="searchtop"><div><div class="eyebrow">Property search</div><h2>Explore the market</h2></div>
       <div class="tabs">${tabs.map(t=>`<button data-tab="${t}" class="${filter.type===t?'active':''}">${t}</button>`).join('')}</div></div>
       <form id="search" class="searchfields">${select('Area in Shahdadpur','area',['All areas',...Array.from(new Set([...cityAreas,...listings.map(p=>p.neighborhood).filter(Boolean)]))],filter.area||'All areas')}
@@ -264,8 +264,8 @@
     };
   }
   const sections={
-    'Submissions':['submissions','submission_id',['title','category','neighborhood','status','admin_notes']],
-    'Properties':['properties','id',['public_id','title','category','submission_type','neighborhood','price','price_mode','area','area_unit','description','status','approval_status','is_active']],
+    'Submissions':['submissions','submission_id',['title','category','neighborhood','address','area_value','area_unit','asking_price','price_mode','description','bedrooms','bathrooms','utilities','owner_name','owner_phone','submitter_role','status','admin_notes']],
+    'Properties':['properties','id',['public_id','title','category','submission_type','city','neighborhood','address','price','price_mode','area','area_unit','description','bedrooms','bathrooms','status','approval_status','is_active']],
     'Owners & contacts':['owners_contacts','owner_id',['full_name','phone','email','cnic','contact_role','notes']],
     'Property images':['property_images','image_id',['property_id','submission_id','object_path','image_url','is_cover','sort_order']],
     'Property features':['property_features','feature_id',['property_id','feature_name','feature_value']],
@@ -494,7 +494,7 @@
       const q=$('record-search').value.toLowerCase();const rows=adminRows.filter(r=>JSON.stringify(r).toLowerCase().includes(q));
       $('records').innerHTML=rows.length?rows.map(r=>`<article class="record"><strong>${esc(r.title||r.name||r.full_name||r.advertiser_name||r.setting_key||r.action||r[key])}</strong>
         <p class="subtle">${fields.slice(0,5).filter(k=>r[k]!=null).map(k=>esc(k.replaceAll('_',' '))+': '+esc(typeof r[k]==='object'?JSON.stringify(r[k]):r[k])).join(' · ')}</p>
-        <div class="formactions">${section==='Submissions'?'<button data-action="review">Review</button><button data-action="verifications">Verifications</button>':section==='Activity logs'?'':'<button data-action="edit">Edit</button>'}${['Properties','Property images'].includes(section)?'<button type="button" data-action="delete" class="danger">Delete</button>':''}</div></article>`).join(''):'<p class="notice">No records found.</p>';
+        <div class="formactions">${section==='Submissions'?'<button data-action="review">Review</button><button data-action="edit">Correct details</button><button data-action="verifications">Verifications</button>':section==='Activity logs'?'':'<button data-action="edit">Edit</button>'}${['Properties','Property images'].includes(section)?'<button type="button" data-action="delete" class="danger">Delete</button>':''}</div></article>`).join(''):'<p class="notice">No records found.</p>';
       [...$('records').querySelectorAll('.record')].forEach((el,i)=>{
         el.querySelector('[data-action="review"]')?.addEventListener('click',()=>review(rows[i]));
         el.querySelector('[data-action="verifications"]')?.addEventListener('click',()=>manageSubmissionVerifications(rows[i]));
@@ -673,7 +673,7 @@
     const isApproved=r.status==='approved';
     const outcomeLabel=r.submission_type==='Rent'?'Leased':'Sold';
     openModal('Review submission',`<p class="eyebrow">${esc(r.submission_code)}</p><h3>${esc(r.title)}</h3>
-      <p class="subtle">${esc(displayType(r.submission_type))} · ${esc(r.category)} · ${esc(r.neighborhood)}</p>
+      <p class="subtle">${esc(displayType(r.submission_type))} · ${esc(r.category)} · ${esc(r.neighborhood)}</p><p><button type="button" class="secondary" id="correct-submission">Correct listing details</button></p>
       <p class="notice">${esc(r.area_value)} ${esc(r.area_unit)} · ${esc(r.price_mode)} · Rs. ${money(r.asking_price)}</p>
       <p>${esc(r.description)}</p><p class="notice">Private contact · ${esc(r.owner_name)} · ${esc(r.owner_phone)}<br>${esc(r.address)}</p>
       ${r.submission_type==='Sale'?'<p class="notice">Seller Commission Agreement: <strong>'+(r.seller_commission_agreed?'Agreed · 1%':'Not agreed')+'</strong>'+(r.seller_commission_agreed_at?' · '+esc(new Date(r.seller_commission_agreed_at).toLocaleString()):'')+'</p>':''}
@@ -685,6 +685,7 @@
         <button type="submit" value="inactive" ${!isApproved?'disabled':''}>Inactive</button>
         <button type="submit" value="delete" class="danger">Delete permanently</button>
       </div></form>`);
+    $('correct-submission').onclick=()=>editRecord('Submissions',r);
     for(const path of (r.photo_paths||[]).slice(0,3)){
       const {data}=await db.storage.from(cfg.pendingBucket).createSignedUrl(path,600);
       if(data&&$('review-images')){const img=document.createElement('img');img.src=data.signedUrl;img.alt='Submission photo';img.style.cssText='width:110px;height:80px;object-fit:cover;border-radius:8px';$('review-images').append(img);}
