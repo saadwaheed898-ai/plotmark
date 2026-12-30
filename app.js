@@ -100,7 +100,7 @@
       for(const p of listings){
         const imgs=(imageResult.data||[]).filter(i=>i.property_id===p.id&&i.image_url);
         p.images=imgs.sort((a,b)=>Number(b.is_cover)-Number(a.is_cover)).map(i=>i.image_url);
-        p.utilities=(featureResult.data||[]).filter(f=>f.property_id===p.id&&String(f.feature_value||'').toLowerCase()==='available').map(f=>f.feature_name).filter(n=>['Electricity','Gas','Water'].includes(n));
+        p.utilities=(featureResult.data||[]).filter(f=>f.property_id===p.id&&['Electricity','Gas','Water'].includes(f.feature_name)&&!['no','false','unavailable','not available'].includes(String(f.feature_value||'').trim().toLowerCase())).map(f=>f.feature_name);
         p.verifications=(verificationResult.data||[]).filter(v=>v.property_id===p.id).map(v=>v.verification_type);
       }
     }
