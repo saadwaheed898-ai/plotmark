@@ -298,13 +298,14 @@
   async function adminPage(){
     if(window.PLOTMARK_ADMIN_PAGE)history.replaceState(null,'','/dashboard');
     app.innerHTML=header(true)+`<div class="admin"><aside class="sidebar"><div class="eyebrow" style="color:#b8d3c5;padding:7px">Admin workspace</div>
-      ${['Overview','Business settings','Website & Contact',...Object.keys(sections)].map(s=>`<button data-section="${esc(s)}" class="${s===adminSection?'active':''}">${esc(s)}</button>`).join('')}</aside>
+      ${['Overview','Business settings','Website & Contact','Unlinked photos',...Object.keys(sections)].map(s=>`<button data-section="${esc(s)}" class="${s===adminSection?'active':''}">${esc(s)}</button>`).join('')}</aside>
       <main class="adminmain" id="admin-main"><p class="subtle">Loading workspace…</p></main></div>`;
     bindHeader();document.querySelectorAll('[data-section]').forEach(b=>b.onclick=()=>{adminSection=b.dataset.section;adminPage();});
     const current=adminSection;
     try{
       if(current==='Business settings'){businessSettings();return;}
       if(current==='Website & Contact'){websiteContactSettings();return;}
+      if(current==='Unlinked photos'){await unlinkedPhotosPage();return;}
       if(current==='Overview'){
         const results=await Promise.all(['submissions','properties','advertisements'].map(t=>db.from(t).select('*',{count:'exact',head:true})));
         if(results.some(r=>r.error))throw results.find(r=>r.error).error;
@@ -320,6 +321,59 @@
       const {data,error:e}=await query.limit(500);
       if(e)throw e;if(current!==adminSection)return;adminRows=data||[];renderAdminRecords(current);
     }catch(e){if($('admin-main'))$('admin-main').innerHTML=`<h2>${esc(current)}</h2><p class="notice error">${esc(error(e))}</p>`;}
+  }
+  async function unlinkedPhotosPage(){
+    const main=$('admin-main');
+    main.innerHTML='<div class="eyebrow">Storage maintenance</div><h2>Unlinked photos</h2><p class="subtle">Photos uploaded to pending storage but not attached to any submission or property. Only confirmed unlinked files appear here.</p><p class="notice">Deleting a photo here permanently removes its file from Supabase Storage. Linked listing photos are never shown.</p><p class="subtle">Scanning storage…</p>';
+    const bucket=db.storage.from(cfg.pendingBucket);
+    const [submissions,propertyImages]=await Promise.all([
+      db.from('submissions').select('photo_paths'),
+      db.from('property_images').select('object_path')
+    ]);
+    if(submissions.error)throw submissions.error;
+    if(propertyImages.error)throw propertyImages.error;
+    const linked=new Set();
+    for(const row of submissions.data||[])for(const path of row.photo_paths||[])if(path)linked.add(path);
+    for(const row of propertyImages.data||[])if(row.object_path)linked.add(row.object_path);
+    const files=[];
+    const {data:roots,error:rootError}=await bucket.list('pending',{limit:1000,sortBy:{column:'name',order:'asc'}});
+    if(rootError)throw rootError;
+    for(const folder of roots||[]){
+      if(folder.id!==null)continue;
+      const dir='pending/'+folder.name;
+      const {data:items,error:itemError}=await bucket.list(dir,{limit:1000,sortBy:{column:'name',order:'asc'}});
+      if(itemError)throw itemError;
+      for(const item of items||[]){
+        if(item.id===null)continue;
+        const path=dir+'/'+item.name;
+        if(!linked.has(path))files.push({name:item.name,path,created_at:item.created_at||item.updated_at||null,metadata:item.metadata||{}});
+      }
+    }
+    if(adminSection!=='Unlinked photos')return;
+    if(!files.length){
+      main.innerHTML='<div class="eyebrow">Storage maintenance</div><h2>Unlinked photos</h2><p class="notice">No unlinked photos found. All scanned pending photos are attached to a submission or listing.</p><button class="primary" id="refresh-unlinked">Scan again</button>';
+      $('refresh-unlinked').onclick=()=>adminPage();return;
+    }
+    const cards=await Promise.all(files.map(async file=>{
+      const {data,error:signError}=await bucket.createSignedUrl(file.path,3600);
+      const src=!signError?data.signedUrl:'';
+      const size=Number(file.metadata.size)||0;
+      return '<article class="record"><div class="record-body">'+(src?'<img src="'+esc(src)+'" alt="Unlinked property photo" style="width:100%;max-height:210px;object-fit:contain;border-radius:10px;background:#eef2ef">':'<p class="notice">Preview unavailable</p>')+'<strong>'+esc(file.name)+'</strong><p class="subtle">'+(size? (size/1024).toFixed(1)+' KB · ':'')+esc(file.created_at?new Date(file.created_at).toLocaleString():'Upload date unavailable')+'</p><button type="button" class="danger" data-delete-unlinked="'+esc(file.path)+'">Delete photo permanently</button></div></article>';
+    }));
+    main.innerHTML='<div class="eyebrow">Storage maintenance</div><h2>Unlinked photos ('+files.length+')</h2><p class="subtle">These files are not referenced by any submission or property record. Review each preview before deleting.</p><div class="records">'+cards.join('')+'</div><button class="secondary" id="refresh-unlinked">Scan again</button>';
+    main.querySelectorAll('[data-delete-unlinked]').forEach(button=>button.onclick=async()=>{
+      const path=button.dataset.deleteUnlinked;
+      if(!window.confirm('Permanently delete this unlinked photo from Supabase Storage? This cannot be undone.'))return;
+      button.disabled=true;
+      try{
+        const removed=await bucket.remove([path]);
+        if(removed.error)throw removed.error;
+        await log('delete','unlinked_storage_photo',path);
+        toast('Unlinked photo permanently deleted from storage.');
+        await unlinkedPhotosPage();
+      }catch(err){toast('Delete failed: '+error(err));button.disabled=false;}
+    });
+    $('refresh-unlinked').onclick=()=>adminPage();
   }
   function businessSettings(){
     const cp=policy(),main=$('admin-main');
