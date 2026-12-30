@@ -474,11 +474,10 @@
       const q=$('record-search').value.toLowerCase();const rows=adminRows.filter(r=>JSON.stringify(r).toLowerCase().includes(q));
       $('records').innerHTML=rows.length?rows.map(r=>`<article class="record"><strong>${esc(r.title||r.name||r.full_name||r.advertiser_name||r.setting_key||r.action||r[key])}</strong>
         <p class="subtle">${fields.slice(0,5).filter(k=>r[k]!=null).map(k=>esc(k.replaceAll('_',' '))+': '+esc(typeof r[k]==='object'?JSON.stringify(r[k]):r[k])).join(' · ')}</p>
-        <div class="formactions">${section==='Submissions'?'<button data-action="review">Review</button><button data-action="verifications">Verifications</button><button type="button" data-action="delete-submission" class="danger">Delete</button>':section==='Activity logs'?'':'<button data-action="edit">Edit</button>'}${['Properties','Property images'].includes(section)?'<button type="button" data-action="delete" class="danger">Delete</button>':''}</div></article>`).join(''):'<p class="notice">No records found.</p>';
+        <div class="formactions">${section==='Submissions'?'<button data-action="review">Review</button><button data-action="verifications">Verifications</button>':section==='Activity logs'?'':'<button data-action="edit">Edit</button>'}${['Properties','Property images'].includes(section)?'<button type="button" data-action="delete" class="danger">Delete</button>':''}</div></article>`).join(''):'<p class="notice">No records found.</p>';
       [...$('records').querySelectorAll('.record')].forEach((el,i)=>{
         el.querySelector('[data-action="review"]')?.addEventListener('click',()=>review(rows[i]));
         el.querySelector('[data-action="verifications"]')?.addEventListener('click',()=>manageSubmissionVerifications(rows[i]));
-        el.querySelector('[data-action="delete-submission"]')?.addEventListener('click',()=>deleteSubmission(rows[i]));
         el.querySelector('[data-action="edit"]')?.addEventListener('click',()=>editRecord(section,rows[i]));
         el.querySelector('[data-action="delete"]')?.addEventListener('click',()=>deleteAdminRecord(section,rows[i]));
       });
@@ -502,10 +501,6 @@
     const labels={phone:'Contact Verification',documents:'Documents Verification',physical_visit:'Physical Visit'};
     openModal('Add '+labels[type],`<form id="verification-add-form">${select('Status','status',['pending','verified','rejected'],'pending')}${area('Admin notes','notes','','') }<p id="verification-add-error" class="notice error" hidden></p><div class="formactions"><button class="primary">Save verification</button></div></form>`);
     $('verification-add-form').onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target),status=fd.get('status');const btn=e.target.querySelector('button.primary');btn.disabled=true;try{const result=await db.from('verification_records').insert({submission_id:submission.submission_id,verification_type:type,status,notes:fd.get('notes')||null,verified_by:status==='verified'?adminUser.id:null,verified_at:status==='verified'?new Date().toISOString():null});if(result.error)throw result.error;await log('create','verification_records',submission.submission_id);await manageSubmissionVerifications(submission);}catch(err){const el=$('verification-add-error');el.hidden=false;el.textContent=error(err);btn.disabled=false;}};
-  }
-  async function deleteSubmission(row){
-    if(!confirm('Permanently delete this submission and its verification records? Its pending uploaded photos will also be removed from Storage.'))return;
-    try{const paths=(row.photo_paths||[]).filter(Boolean);if(paths.length){const removed=await db.storage.from(cfg.pendingBucket).remove(paths);if(removed.error)throw removed.error;}const result=await db.from('submissions').delete().eq('submission_id',row.submission_id);if(result.error)throw result.error;await log('delete','submissions',row.submission_id);toast('Submission and linked verification records deleted.');await adminPage();}catch(err){toast('Delete failed: '+error(err));await adminPage();}
   }
   async function deleteAdminRecord(section,row){
     const label=section==='Properties'?(row.public_id||row.title||row.id):'this property photo';
