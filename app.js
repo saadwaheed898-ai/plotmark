@@ -621,26 +621,91 @@
       f.elements.commission_payer_role.onchange=calc;f.elements.deal_amount.oninput=calc;calc();
     }
   }
+  async function deleteSubmissionAndListing(r){
+    const publicId='PM-'+r.submission_id.replaceAll('-','').slice(0,12).toUpperCase();
+    const {data:property,error:propertyError}=await db.from('properties').select('id,owner_contact_id').eq('public_id',publicId).maybeSingle();
+    if(propertyError)throw propertyError;
+    let imageQuery=db.from('property_images').select('object_path').eq('submission_id',r.submission_id);
+    if(property?.id)imageQuery=imageQuery.or('property_id.eq.'+property.id+',submission_id.eq.'+r.submission_id);
+    const {data:images,error:imageError}=await imageQuery;
+    if(imageError)throw imageError;
+    const publicPaths=(images||[]).map(x=>x.object_path).filter(Boolean);
+    const pendingPaths=(r.photo_paths||[]).filter(Boolean);
+    const uniquePublic=[...new Set(publicPaths)],uniquePending=[...new Set(pendingPaths)];
+    if(uniquePublic.length){
+      const removed=await db.storage.from(cfg.publicBucket).remove(uniquePublic);
+      if(removed.error)throw removed.error;
+    }
+    if(uniquePending.length){
+      const removed=await db.storage.from(cfg.pendingBucket).remove(uniquePending);
+      if(removed.error)throw removed.error;
+    }
+    if(property?.id){
+      const deletedProperty=await db.from('properties').delete().eq('id',property.id);
+      if(deletedProperty.error)throw deletedProperty.error;
+    }
+    const deletedSubmission=await db.from('submissions').delete().eq('submission_id',r.submission_id);
+    if(deletedSubmission.error)throw deletedSubmission.error;
+    if(property?.owner_contact_id){
+      const {count,error:countError}=await db.from('properties').select('id',{count:'exact',head:true}).eq('owner_contact_id',property.owner_contact_id);
+      if(countError)throw countError;
+      if(count===0){
+        const removedOwner=await db.from('owners_contacts').delete().eq('owner_id',property.owner_contact_id);
+        if(removedOwner.error)throw removedOwner.error;
+      }
+    }
+    await log('delete','submissions_and_listing',r.submission_id);
+  }
   async function review(r){
+    const isApproved=r.status==='approved';
+    const outcomeLabel=r.submission_type==='Rent'?'Leased':'Sold';
     openModal('Review submission',`<p class="eyebrow">${esc(r.submission_code)}</p><h3>${esc(r.title)}</h3>
       <p class="subtle">${esc(displayType(r.submission_type))} · ${esc(r.category)} · ${esc(r.neighborhood)}</p>
       <p class="notice">${esc(r.area_value)} ${esc(r.area_unit)} · ${esc(r.price_mode)} · Rs. ${money(r.asking_price)}</p>
       <p>${esc(r.description)}</p><p class="notice">Private contact · ${esc(r.owner_name)} · ${esc(r.owner_phone)}<br>${esc(r.address)}</p>
       ${r.submission_type==='Sale'?'<p class="notice">Seller Commission Agreement: <strong>'+(r.seller_commission_agreed?'Agreed · 1%':'Not agreed')+'</strong>'+(r.seller_commission_agreed_at?' · '+esc(new Date(r.seller_commission_agreed_at).toLocaleString()):'')+'</p>':''}
       <div id="review-images" class="row"></div><form id="review-form">${area('Admin notes','admin_notes',r.admin_notes)}
-      <p id="review-error" class="notice error" hidden></p><div class="formactions"><button class="primary" value="approve" ${r.status==='approved'?'disabled':''}>Approve & publish</button><button value="reject" ${r.status==='approved'?'disabled':''}>Reject</button></div></form>`);
+      <p id="review-error" class="notice error" hidden></p><div class="formactions">
+        <button type="submit" class="primary" value="approve" ${isApproved?'disabled':''}>Approve & publish</button>
+        <button type="submit" value="reject" ${isApproved?'disabled':''}>Reject</button>
+        <button type="submit" value="sold" ${!isApproved?'disabled':''}>${outcomeLabel}</button>
+        <button type="submit" value="inactive" ${!isApproved?'disabled':''}>Inactive</button>
+        <button type="submit" value="delete" class="danger">Delete permanently</button>
+      </div></form>`);
     for(const path of (r.photo_paths||[]).slice(0,3)){
       const {data}=await db.storage.from(cfg.pendingBucket).createSignedUrl(path,600);
       if(data&&$('review-images')){const img=document.createElement('img');img.src=data.signedUrl;img.alt='Submission photo';img.style.cssText='width:110px;height:80px;object-fit:cover;border-radius:8px';$('review-images').append(img);}
     }
     $('review-form').onsubmit=async e=>{
       e.preventDefault();const action=e.submitter?.value,notes=new FormData(e.target).get('admin_notes');
+      const confirmation=action==='delete'
+        ?'Permanently delete this submission, its property listing, verification records and all linked photos from the database and storage? This cannot be undone.'
+        :action==='sold'?'Mark this listing as '+outcomeLabel+' and hide it from the public app?'
+        :action==='inactive'?'Mark this listing inactive and hide it from the public app?':'';
+      if(confirmation&&!window.confirm(confirmation))return;
       e.target.querySelectorAll('button').forEach(b=>b.disabled=true);
       try{
+        if(action==='delete'){
+          await deleteSubmissionAndListing(r);
+          modal.close();toast('Submission, listing, linked records and photos permanently deleted.');await adminPage();return;
+        }
         if(action==='approve')await publish(r);
-        const {error}=await db.from('submissions').update({status:action==='approve'?'approved':'rejected',admin_notes:notes,reviewed_at:new Date().toISOString()}).eq('submission_id',r.submission_id);
-        if(error)throw error;await log(action,'submissions',r.submission_id);modal.close();toast('Review saved');await adminPage();
-      }catch(e){$('review-error').hidden=false;$('review-error').textContent=error(e);$('review-form').querySelectorAll('button').forEach(b=>b.disabled=false);}
+        if(action==='sold'||action==='inactive'){
+          const publicId='PM-'+r.submission_id.replaceAll('-','').slice(0,12).toUpperCase();
+          const {data:property,error:findError}=await db.from('properties').select('id').eq('public_id',publicId).maybeSingle();
+          if(findError)throw findError;
+          if(!property)throw Error('Published property listing could not be found.');
+          const status=action==='sold'?outcomeLabel:'Inactive';
+          const updated=await db.from('properties').update({status,is_active:false}).eq('id',property.id);
+          if(updated.error)throw updated.error;
+        }
+        const nextStatus=action==='approve'?'approved':action==='reject'?'rejected':'approved';
+        const {error:updateError}=await db.from('submissions').update({status:nextStatus,admin_notes:notes,reviewed_at:new Date().toISOString()}).eq('submission_id',r.submission_id);
+        if(updateError)throw updateError;
+        await log(action,'submissions',r.submission_id);modal.close();
+        toast(action==='sold'?'Listing marked '+outcomeLabel+'.':action==='inactive'?'Listing marked inactive.':'Review saved');
+        await adminPage();
+      }catch(err){$('review-error').hidden=false;$('review-error').textContent=error(err);$('review-form').querySelectorAll('button').forEach(b=>b.disabled=false);}
     };
   }
   async function publish(r){
