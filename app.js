@@ -283,7 +283,7 @@
       <form id="post-form"><div class="formgrid" style="margin-top:14px">
       ${select('Submission type','submission_type',types,submissionType)}
       ${select('Category','category',categories,'Plot')}
-      ${field('Property title','title','text','','required maxlength="120"')}
+      ${field('Property title','title','text','','required minlength="5" maxlength="120"')}
       ${field('Area / neighborhood','neighborhood','text','','required maxlength="100" list="city-areas"')}
       <datalist id="city-areas">${opts(cityAreas)}</datalist>
       ${field('Private address','address','text','','maxlength="250"')}
@@ -298,8 +298,8 @@
       <div class="full"><span class="eyebrow">Utilities</span><div class="row">${['Electricity','Gas','Water'].map(v=>`<label><input type="checkbox" name="utilities" value="${v}"> ${v}</label>`).join('')}</div></div>
       <div class="full" id="seller-agreement-wrap" hidden><label class="row" style="align-items:flex-start;gap:10px"><input type="checkbox" name="seller_commission_agreed" value="yes" style="margin-top:4px"><span><strong>Seller Commission Agreement</strong><br>Main tasdeeq karta/karti hoon ke agar meri property PlotMark ke zariye sell hoti hai, to main PlotMark ko property ki final sale price ka <strong>${sellerCommissionRate}% commission</strong> ada karne par razamand hoon.</span></label></div>
       ${area('Description','description')}
-      ${field('Owner / landlord contact name','owner_name','text','','required')}
-      ${field('Private phone','owner_phone','tel','','required')}
+      ${field('Owner / landlord contact name','owner_name','text','','required minlength="2" maxlength="120"')}
+      ${field('Private phone','owner_phone','tel','','required minlength="7" maxlength="20" pattern="[0-9+() -]{7,20}"')}
       ${select('Submitter role','submitter_role',['owner','agent','landlord'])}
       <label class="field"><span>Photos (up to 3 · max 10 MB each · auto-compressed)</span><input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
       </div><p id="post-error" hidden class="notice error"></p><div class="formactions"><button class="primary">Submit for review</button></div></form>`);
@@ -313,6 +313,8 @@
         const isSale=f.get('submission_type')===types[0];
         if(isSale&&!f.get('seller_commission_agreed'))throw Error('Property Sale submit karne ke liye Seller Commission Agreement par razamandi dena zaroori hai.');
         if(f.get('price_mode')!=='Contact for Price'&&!(Number(f.get('asking_price'))>0))throw Error('Exact ya Negotiable price ke liye PKR amount zero se zyada enter karein.');
+        const ownerPhone=String(f.get('owner_phone')||'').trim(),phoneDigits=ownerPhone.replace(/\D/g,'');
+        if(phoneDigits.length<7||phoneDigits.length>15)throw Error('Owner / landlord ka valid phone number enter karein.');
         if(files.length>3)throw Error('Please select at most 3 photos.');
         for(const file of files){
           if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10*1024*1024)throw Error('Choose JPEG, PNG or WebP photos up to 10 MB each.');
@@ -325,7 +327,9 @@
         modal.close();toast('Submission received · '+row.submission_code);
       }catch(e){
         if(paths.length){try{const cleanup=await db.storage.from(cfg.pendingBucket).remove(paths);if(cleanup.error)console.warn('Failed-upload cleanup:',cleanup.error);}catch(cleanupError){console.warn('Failed-upload cleanup:',cleanupError);}}
-        $('post-error').hidden=false;$('post-error').textContent=error(e);
+        const errorElement=$('post-error');
+        if(errorElement){errorElement.hidden=false;errorElement.textContent=error(e);}
+        else toast('Property submit nahi ho saki: '+error(e));
       }finally{btn.disabled=false;}
     };
   }
