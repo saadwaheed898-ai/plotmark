@@ -158,9 +158,7 @@
     if(filter.sort!=='Recent')list.sort((a,b)=>(filter.sort==='Price low to high'?1:-1)*((a.price_mode==='Contact for Price'?Infinity:Number(a.price))-(b.price_mode==='Contact for Price'?Infinity:Number(b.price))));
     $('result-count').textContent=list.length+' properties found';
     if(!list.length){target.innerHTML=`<div class="empty"><div class="emptyicon">⌂</div><h3>${location.hash==='#saved'?'No saved properties':'No properties found'}</h3><p class="subtle">Try another search or submit a property for review.</p><button id="empty-post">Post property</button></div>`;$('empty-post').onclick=postForm;return;}
-    target.innerHTML='<div class="cards">'+list.map(p=>`<article class="property">${p.images?.[0]?`<img src="${esc(p.images[0])}" alt="${esc(p.title)}">`:'<div class="placeholder">⌂</div>'}
-      <div class="cardbody"><span class="pill">${esc(displayType(p.submission_type||p.purpose))}</span><h3>${esc(p.title)}</h3><p class="subtle">${esc(p.neighborhood||p.city)} · ${esc(p.area)} ${esc(p.area_unit)}</p><div class="price">${esc(price(p))}</div>${pricePerSqFt(p)?`<p class="per-sqft">${esc(pricePerSqFt(p))}</p>`:'' }
-      <div class="row"><a href="#property/${encodeURIComponent(p.id)}">View details →</a><button data-save="${esc(p.id)}">${savedIds().includes(p.id)?'♥ Saved':'♡ Save'}</button></div></div></article>`).join('')+'</div>';
+    target.innerHTML='<div class="cards">'+list.map(p=>'<article class="property"><a class="property-photo" href="#property/'+encodeURIComponent(p.id)+'">'+(p.images?.[0]?'<img src="'+esc(p.images[0])+'" alt="'+esc(p.title)+'">':'<div class="placeholder">⌂</div>')+'<span class="photo-count">'+(p.images||[]).length+' photo'+((p.images||[]).length===1?'':'s')+'</span></a><div class="cardbody"><div class="card-tags"><span class="pill">'+esc(displayType(p.submission_type||p.purpose))+'</span><span class="card-reviewed">✓ Reviewed</span></div><h3>'+esc(p.title)+'</h3><p class="subtle card-location">⌖ '+esc([p.neighborhood,p.city].filter(Boolean).join(', '))+' · '+esc(p.area)+' '+esc(p.area_unit)+'</p><div class="card-price-row"><div class="price">'+esc(price(p))+'</div><button class="card-save" data-save="'+esc(p.id)+'">'+(savedIds().includes(p.id)?'♥':'♡')+'</button></div>'+(pricePerSqFt(p)?'<p class="per-sqft">'+esc(pricePerSqFt(p))+'</p>':'')+'<a class="card-details-link" href="#property/'+encodeURIComponent(p.id)+'">View property details <span>→</span></a></div></article>').join('')+'</div>';
     target.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>toggleSave(b.dataset.save));
   }
   function whatsapp(p){
@@ -171,12 +169,27 @@
   }
   function detail(id){
     const p=listings.find(p=>p.id===id);
-    app.innerHTML=header()+`<div class="container collection"><a href="#home">← Back to properties</a>${p?`<div class="collection"><span class="pill">${esc(displayType(p.submission_type||p.purpose))}</span>
-      <h1 class="section-title">${esc(p.title)}</h1><p class="subtle">${esc(p.neighborhood)} · ${esc(p.city)} · ${esc(p.public_id)}</p>
-      ${p.images?.map(u=>`<img src="${esc(u)}" alt="Property photo" style="max-width:100%;max-height:380px;border-radius:14px;margin:12px 8px 0 0">`).join('')||''}
-      <div class="price">${esc(price(p))}</div><p>${esc(p.area)} ${esc(p.area_unit)} · ${esc(p.category)}</p><p style="margin:14px 0">${esc(p.description)}</p>
-      <div class="contact-panel"><h3>Contact PlotMark</h3><p class="subtle">Ask us about this property. Your message will automatically include its Property ID.</p><button id="wa" class="primary">Contact Now</button>${settings.contact_phone?`<p><strong>Phone:</strong> <a href="tel:${esc(settings.contact_phone)}">${esc(settings.contact_phone)}</a></p>`:'' }${settings.contact_email?`<p><strong>Email:</strong> <a href="mailto:${esc(settings.contact_email)}">${esc(settings.contact_email)}</a></p>`:'' }</div> <button id="detail-save">Save property</button></div>`:'<p class="notice">Property unavailable.</p>'}</div>`+footer();
-    bindHeader();if(p){$('wa').onclick=()=>whatsapp(p);$('detail-save').onclick=()=>{toggleSave(id);toast('Saved properties updated');};}
+    if(!p){app.innerHTML=header()+'<div class="container collection"><a href="#home">← Back to properties</a><div class="empty"><h3>Property unavailable</h3><p class="subtle">This listing may no longer be active.</p></div></div>'+footer();bindHeader();return;}
+    const images=(p.images||[]).filter(Boolean);
+    const facts=[['Property type',p.category||p.type||'—'],['Purpose',displayType(p.submission_type||p.purpose)],['Area',p.area?(p.area+' '+(p.area_unit||'')):'—'],['Location',[p.neighborhood,p.city].filter(Boolean).join(', ')||'—']];
+    if(Number(p.bedrooms)>0)facts.push(['Bedrooms',p.bedrooms]);
+    if(Number(p.bathrooms)>0)facts.push(['Bathrooms',p.bathrooms]);
+    const gallery=images.length?'<div class="detail-gallery '+(images.length>1?'has-thumbs':'')+'"><button class="gallery-main" type="button" data-photo="'+esc(images[0])+'" aria-label="Open main property photo"><img src="'+esc(images[0])+'" alt="'+esc(p.title)+' — main photo"></button>'+(images.length>1?'<div class="gallery-thumbs">'+images.slice(1).map((u,i)=>'<button type="button" data-photo="'+esc(u)+'" aria-label="Open property photo '+(i+2)+'"><img src="'+esc(u)+'" alt="Property photo '+(i+2)+'"></button>').join('')+'</div>':'')+'<span class="gallery-count">'+images.length+' photo'+(images.length===1?'':'s')+'</span></div>':'<div class="detail-gallery detail-no-photo"><div class="placeholder">⌂</div><span>No photos available</span></div>';
+    app.innerHTML=header()+'<main class="container detail-page"><nav class="detail-breadcrumb"><a href="#home">← Back to properties</a><span>Property ID: <strong>'+esc(p.public_id||'—')+'</strong></span></nav>'+gallery+
+      '<section class="detail-heading"><div class="detail-tags"><span class="pill">'+esc(displayType(p.submission_type||p.purpose))+'</span><span class="detail-verified">✓ Reviewed by PlotMark</span></div><h1>'+esc(p.title)+'</h1><p class="detail-location">⌖ '+esc([p.neighborhood,p.city].filter(Boolean).join(', ')||'Shahdadpur')+'</p></section>'+
+      '<div class="detail-layout"><div class="detail-main"><section class="detail-price-panel"><div><span class="eyebrow">'+(p.submission_type==='Rent'?'Monthly rent':'Asking price')+'</span><div class="detail-price">'+esc(price(p))+'</div>'+(pricePerSqFt(p)?'<p class="per-sqft">'+esc(pricePerSqFt(p))+'</p>':'')+'</div><button type="button" class="detail-save" id="detail-save">'+(savedIds().includes(p.id)?'♥ Saved':'♡ Save property')+'</button></section>'+
+      '<section class="detail-section"><div class="eyebrow">At a glance</div><h2>Property overview</h2><div class="detail-facts">'+facts.map(([label,value])=>'<div class="detail-fact"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong></div>').join('')+'</div></section>'+
+      '<section class="detail-section"><div class="eyebrow">About this property</div><h2>Property description</h2><p class="detail-description">'+esc(p.description||'Contact PlotMark for more information about this property.')+'</p></section>'+
+      '<section class="detail-section detail-id-row"><div><span class="eyebrow">Reference</span><strong>'+esc(p.public_id||'—')+'</strong></div><button type="button" id="copy-property-id">Copy Property ID</button></section></div>'+
+      '<aside class="detail-contact"><span class="eyebrow">Interested in this property?</span><h2>Get in touch</h2><p>Contact PlotMark for the latest price, availability and further details. Your enquiry will include this property’s ID.</p><button id="wa" class="primary detail-contact-btn">Contact on WhatsApp</button>'+
+      (settings.contact_phone?'<a class="detail-contact-link" href="tel:'+esc(settings.contact_phone)+'">Call PlotMark · '+esc(settings.contact_phone)+'</a>':'')+
+      (settings.contact_email?'<a class="detail-contact-link" href="mailto:'+esc(settings.contact_email)+'">Email PlotMark</a>':'')+
+      '<p class="detail-privacy">Your personal contact details remain private.</p></aside></div></main>'+footer();
+    bindHeader();
+    $('wa').onclick=()=>whatsapp(p);
+    $('detail-save').onclick=()=>{toggleSave(id);$('detail-save').textContent=savedIds().includes(id)?'♥ Saved':'♡ Save property';};
+    $('copy-property-id').onclick=async()=>{try{await navigator.clipboard.writeText(p.public_id||'');toast('Property ID copied');}catch{toast('Copy is not available in this browser.');}};
+    app.querySelectorAll('[data-photo]').forEach(btn=>btn.onclick=()=>window.open(btn.dataset.photo,'_blank','noopener'));
   }
   function postForm(submissionType=types[0]){
     openModal(submissionType===types[1]?'Submit Property for Rent':submissionType===types[0]?'Submit Property for Sale':'Post a property',`<p class="subtle">Aapki bheji gayi property ki tafseelat pehle PlotMark ki team jaanchay gi. Manzoori ke baad hi yeh property public listing mein shamil ki jayegi.</p>
