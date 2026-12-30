@@ -440,7 +440,7 @@
   }
   async function unlinkedPhotosPage(){
     const main=$('admin-main');
-    main.innerHTML='<div class="eyebrow">Storage maintenance</div><h2>Photo inventory</h2><p class="subtle">Dono property photo buckets scan ho rahe hain. Har photo ke saath uska listing status show hoga. Live listing ki original photo protected rahegi; sirf confirmed duplicate original ya non-live/extra photo delete ki ja sakti hai.</p><p class="subtle">Scanning storage and matching database records…</p>';
+    main.innerHTML='<div class="eyebrow">Storage maintenance</div><h2>Unlinked Photos & Status</h2><p class="subtle">Dono property photo buckets scan ho rahe hain. Har photo ke saath uska listing status show hoga. Live listing ki original photo protected rahegi; sirf confirmed duplicate original ya non-live/extra photo delete ki ja sakti hai.</p><p class="subtle">Scanning storage and matching database records…</p>';
     const [submissions,properties,imageRows,advertisements,pendingFiles,publicFiles]=await Promise.all([
       fetchAllAdminRows(()=>db.from('submissions').select('submission_id,submission_code,title,status,photo_paths')),
       fetchAllAdminRows(()=>db.from('properties').select('id,public_id,title,approval_status,is_active,status,submission_type,category')),
@@ -480,6 +480,7 @@
     for(const file of files){
       file.imageRows=imageRefs.get(file.path)||[];
       file.submissionRefs=submissionRefs.get(file.path)||[];
+      file.relatedSubmissionIds=[...new Set(file.submissionRefs.map(x=>x.submission_id))];
       file.canDelete=false;file.group='extra';file.status='Extra / Unlinked';file.listingLabel='No database link';
       if(file.imageRows.length){
         const states=file.imageRows.map(row=>stateOf(properties.find(p=>p.id===row.property_id)));
@@ -518,7 +519,7 @@
         const deleteLabel=file.group==='live-duplicate'?'Remove duplicate original':'Delete non-live / extra photo';
         return '<article class="record"><div class="record-body">'+(src?'<img src="'+esc(src)+'" alt="Property photo" style="width:100%;max-height:210px;object-fit:contain;border-radius:10px;background:#eef2ef">':'<p class="notice">Preview unavailable</p>')+'<div style="display:flex;flex-wrap:wrap;gap:7px;margin:9px 0">'+statusChip(file.status)+'</div><strong>'+esc(file.name)+'</strong><p class="subtle">'+esc(file.bucket)+' · '+(size?(size/1024).toFixed(1)+' KB · ':'')+esc(file.created_at?new Date(file.created_at).toLocaleString():'Upload date unavailable')+'</p><p class="subtle">Related: '+esc(file.listingLabel)+'</p>'+(file.canDelete?'<button type="button" class="danger" data-delete-photo="'+index+'">'+deleteLabel+'</button>':'<p class="subtle">Protected: live listing ki linked photo yahan se delete nahi ho sakti.</p>')+'</div></article>';
       }));
-      main.innerHTML='<div class="eyebrow">Storage maintenance</div><h2>Photo inventory ('+files.length+')</h2><p class="subtle">Live, non-live aur extra photos alag status ke saath. Live listing ki photo protected hai; live duplicate pending original sirf tab removable hai jab uski public copy verify ho.</p><div class="tabs" style="margin:14px 0">'+['All','Live','Not live','Extra'].map(name=>'<button type="button" data-photo-filter="'+name+'" class="'+(activeFilter===name?'active':'')+'">'+name+' ('+counts[name]+')</button>').join('')+'</div><div class="records">'+(cards.length?cards.join(''):'<p class="notice">Is filter mein koi photo nahi mili.</p>')+'</div><button class="secondary" id="refresh-unlinked">Scan again</button>';
+      main.innerHTML='<div class="eyebrow">Storage maintenance</div><h2>Unlinked Photos & Status ('+files.length+')</h2><p class="subtle">Live, non-live aur extra photos alag status ke saath. Live listing ki photo protected hai; live duplicate pending original sirf tab removable hai jab uski public copy verify ho.</p><div class="tabs" style="margin:14px 0">'+['All','Live','Not live','Extra'].map(name=>'<button type="button" data-photo-filter="'+name+'" class="'+(activeFilter===name?'active':'')+'">'+name+' ('+counts[name]+')</button>').join('')+'</div><div class="records">'+(cards.length?cards.join(''):'<p class="notice">Is filter mein koi photo nahi mili.</p>')+'</div><button class="secondary" id="refresh-unlinked">Scan again</button>';
       main.querySelectorAll('[data-photo-filter]').forEach(button=>button.onclick=()=>{activeFilter=button.dataset.photoFilter;draw();});
       main.querySelector('#refresh-unlinked').onclick=()=>adminPage();
       main.querySelectorAll('[data-delete-photo]').forEach(button=>button.onclick=async()=>{
