@@ -759,7 +759,10 @@
           ['PlotMark Kya Hai?','PlotMark ka maqsad Shahdadpur mein property dhoondne aur apni property ki listing submit karne ka aik asaan aur munazzam zariya faraham karna hai.'],
           ['Hamara Maqsad','Hum chahte hain ke buyers, sellers, tenants aur landlords ko property se mutalliq maloomat aik jagah par mil sake aur woh apni zaroorat ke mutabiq rabta kar saken.'],
           ['PlotMark Kaam Kaise Karta Hai?','<ol><li>Property owner ya authorized person apni property ki details submit karta hai.</li><li>PlotMark ki team di gayi maloomat aur listing ka review karti hai.</li><li>Review aur approval ke baad listing app par show hoti hai.</li><li>Dilchaspi rakhne wale afraad listing dekh kar mazeed maloomat ke liye rabta kar sakte hain.</li></ol>'],
-          ['Hamara Trust System','PlotMark par verification ke teen alag indicators ho sakte hain: <strong>Contact Verified</strong>, <strong>Documents Verified</strong> aur <strong>Physical Visit</strong>. Koi badge sirf usi surat mein show hota hai jab us se mutalliq verification mukammal ho.'],
+          ['Hamara Trust System','PlotMark par verification ke teen indicators hain:
+1. Contact Verified
+2. Documents Verified
+3. Physical Visit'],
           ['Hamari Commitment','Hum listings ko munazzam rakhne, ghalat ya gumrah-kun maloomat ki reports ka jaiza lene aur users ko wazeh maloomat faraham karne ki koshish karte hain. Property se mutalliq final faisla karne se pehle zaroori tasdeeq khud bhi karein.']
         ]
       },
