@@ -646,14 +646,7 @@
     }
     const deletedSubmission=await db.from('submissions').delete().eq('submission_id',r.submission_id);
     if(deletedSubmission.error)throw deletedSubmission.error;
-    if(property?.owner_contact_id){
-      const {count,error:countError}=await db.from('properties').select('id',{count:'exact',head:true}).eq('owner_contact_id',property.owner_contact_id);
-      if(countError)throw countError;
-      if(count===0){
-        const removedOwner=await db.from('owners_contacts').delete().eq('owner_id',property.owner_contact_id);
-        if(removedOwner.error)throw removedOwner.error;
-      }
-    }
+    // Preserve owners_contacts records even when their submission/property is deleted.
     await log('delete','submissions_and_listing',r.submission_id);
   }
   async function review(r){
