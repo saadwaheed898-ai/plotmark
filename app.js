@@ -625,8 +625,8 @@
     const publicId='PM-'+r.submission_id.replaceAll('-','').slice(0,12).toUpperCase();
     const {data:property,error:propertyError}=await db.from('properties').select('id,owner_contact_id').eq('public_id',publicId).maybeSingle();
     if(propertyError)throw propertyError;
-    let imageQuery=db.from('property_images').select('object_path').eq('submission_id',r.submission_id);
-    if(property?.id)imageQuery=imageQuery.or('property_id.eq.'+property.id+',submission_id.eq.'+r.submission_id);
+    let imageQuery=db.from('property_images').select('object_path');
+    imageQuery=property?.id?imageQuery.or('property_id.eq.'+property.id+',submission_id.eq.'+r.submission_id):imageQuery.eq('submission_id',r.submission_id);
     const {data:images,error:imageError}=await imageQuery;
     if(imageError)throw imageError;
     const publicPaths=(images||[]).map(x=>x.object_path).filter(Boolean);
