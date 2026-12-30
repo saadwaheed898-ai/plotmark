@@ -1029,7 +1029,11 @@
     if(['about','contact','privacy','terms'].includes(hash)){await Promise.all([loadSettings().catch(()=>{}),loadSponsored().catch(()=>{})]);info(hash);maybeShowInstallPrompt();return;}
     if(hash==='sale')filter.type='For sale';else if(hash==='rent')filter.type='For rent';else if(hash==='home'||hash==='sell')filter.type='All properties';
     if(hash.startsWith('property/')){
-      try{await Promise.all([loadListings(),loadSettings(),loadSponsored().catch(()=>{})]);}catch{restorePublicCatalogue();}
+      await Promise.all([
+        loadListings().catch(()=>{if(!restorePublicCatalogue())listings=[];}),
+        loadSettings().catch(()=>{}),
+        loadSponsored().catch(()=>{sponsored=null;})
+      ]);
       if(seq===routeSeq){detail(decodeURIComponent(hash.slice(9)));maybeShowInstallPrompt();}return;
     }
     renderHome();
