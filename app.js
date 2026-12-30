@@ -148,8 +148,8 @@
             return new File([blob],file.name.replace(/\.[^.]+$/,'')+'.'+ext,{type:mime,lastModified:Date.now()});
           }
         }
-        width=Math.max(640,Math.round(width*0.82));
-        height=Math.max(640,Math.round(height*0.82));
+        width=Math.max(1,Math.round(width*0.82));
+        height=Math.max(1,Math.round(height*0.82));
         if(width===640&&height===640&&attempt>=4)break;
       }
       throw Error('Photo could not be compressed below 800 KB. Please choose a smaller photo.');
