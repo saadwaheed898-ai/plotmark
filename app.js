@@ -385,8 +385,7 @@
       if(current!==adminSection)return;
       adminRows=data||[];
       if(current==='Submissions'&&adminRows.length){
-        const {data:properties,error:propertyError}=await db.from('properties').select('public_id,approval_status,is_active,status').in('submission_type',['Sale','Rent']);
-        if(propertyError)throw propertyError;
+        const properties=await fetchAllAdminRows(()=>db.from('properties').select('public_id,approval_status,is_active,status').in('submission_type',['Sale','Rent']));
         const byPublicId=new Map((properties||[]).map(p=>[p.public_id,p]));
         adminRows=adminRows.map(row=>{
           const publicId='PM-'+String(row.submission_id||'').replaceAll('-','').slice(0,12).toUpperCase();
@@ -602,37 +601,39 @@
     try{
       if(section==='Property images'){
         if(!row.object_path)throw Error('Storage object path is missing; deletion stopped to avoid leaving an untracked file.');
-        const removed=await db.storage.from(cfg.publicBucket).remove([row.object_path]);
-        if(removed.error)throw removed.error;
         const result=await db.from('property_images').delete().eq('image_id',row.image_id);
         if(result.error)throw result.error;
+        const removed=await db.storage.from(cfg.publicBucket).remove([row.object_path]);
+        if(removed.error)console.warn('Deleted photo row; orphaned storage file needs review:',removed.error);
       }else if(section==='Advertisements'){
         const url=String(row.media_url||'');
         const marker='/storage/v1/object/public/'+cfg.publicBucket+'/';
         const at=url.indexOf(marker);
+        const paused=await db.from('advertisements').update({status:'paused'}).eq('ad_id',row.ad_id);
+        if(paused.error)throw paused.error;
         if(at>=0){const path=decodeURIComponent(url.slice(at+marker.length));const removed=await db.storage.from(cfg.publicBucket).remove([path]);if(removed.error)throw removed.error;}
         const deleted=await db.from('advertisements').delete().eq('ad_id',row.ad_id);
         if(deleted.error)throw deleted.error;
       }else if(section==='Properties'){
         const {data:images,error:imageError}=await db.from('property_images').select('object_path,submission_id').eq('property_id',row.id);
         if(imageError)throw imageError;
-        const paths=(images||[]).map(x=>x.object_path).filter(Boolean);
-        if(paths.length){
-          const removed=await db.storage.from(cfg.publicBucket).remove(paths);
-          if(removed.error)throw removed.error;
-        }
+        const publicPaths=[...new Set((images||[]).map(x=>x.object_path).filter(Boolean))];
         const submissionIds=[...new Set((images||[]).map(x=>x.submission_id).filter(Boolean))];
+        const pendingPaths=[];
         for(const submissionId of submissionIds){
           const {data:submission,error:submissionError}=await db.from('submissions').select('photo_paths').eq('submission_id',submissionId).maybeSingle();
           if(submissionError)throw submissionError;
-          const pendingPaths=(submission?.photo_paths||[]).filter(Boolean);
-          if(pendingPaths.length){
-            const removed=await db.storage.from(cfg.pendingBucket).remove(pendingPaths);
-            if(removed.error)throw removed.error;
-          }
+          pendingPaths.push(...(submission?.photo_paths||[]).filter(Boolean));
         }
         const result=await db.from('properties').delete().eq('id',row.id);
         if(result.error)throw result.error;
+        for(const submissionId of submissionIds){
+          const cleared=await db.from('submissions').update({photo_paths:[]}).eq('submission_id',submissionId);
+          if(cleared.error)throw cleared.error;
+        }
+        if(publicPaths.length){const removed=await db.storage.from(cfg.publicBucket).remove(publicPaths);if(removed.error)console.warn('Public photo cleanup needs review:',removed.error);}
+        const uniquePending=[...new Set(pendingPaths)];
+        if(uniquePending.length){const removed=await db.storage.from(cfg.pendingBucket).remove(uniquePending);if(removed.error)console.warn('Pending photo cleanup needs review:',removed.error);}
       }else return;
       await log('delete',section==='Properties'?'properties':section==='Advertisements'?'advertisements':'property_images',section==='Properties'?row.id:section==='Advertisements'?row.ad_id:row.image_id);
       if(section==='Advertisements')await refreshHomepageAd().catch(()=>{});
@@ -645,7 +646,7 @@
   }
   function editRecord(section,row){
     const [table,key,fields]=sections[section];
-    const inputs=fields.map(k=>{
+    const inputs=fields.filter(k=>!(section==='Submissions'&&k==='status')).map(k=>{
       const value=row?.[k]??'';
       if(k==='neighborhood')return select('Area / neighborhood',k,[...new Set([...cityAreas,...(value?[String(value)]:[])])],value);
       if(k==='status'&&section==='Properties')return select('Listing status',k,['Available','Sold','Leased','Inactive'],value||'Available');
@@ -745,34 +746,30 @@
   }
   async function deleteSubmissionAndListing(r){
     const publicId='PM-'+r.submission_id.replaceAll('-','').slice(0,12).toUpperCase();
-    const {data:property,error:propertyError}=await db.from('properties').select('id,owner_contact_id').eq('public_id',publicId).maybeSingle();
+    const {data:property,error:propertyError}=await db.from('properties').select('id').eq('public_id',publicId).maybeSingle();
     if(propertyError)throw propertyError;
     let imageQuery=db.from('property_images').select('object_path');
     imageQuery=property?.id?imageQuery.or('property_id.eq.'+property.id+',submission_id.eq.'+r.submission_id):imageQuery.eq('submission_id',r.submission_id);
     const {data:images,error:imageError}=await imageQuery;
     if(imageError)throw imageError;
-    const publicPaths=(images||[]).map(x=>x.object_path).filter(Boolean);
-    const pendingPaths=(r.photo_paths||[]).filter(Boolean);
-    const uniquePublic=[...new Set(publicPaths)],uniquePending=[...new Set(pendingPaths)];
-    if(uniquePublic.length){
-      const removed=await db.storage.from(cfg.publicBucket).remove(uniquePublic);
-      if(removed.error)throw removed.error;
-    }
-    if(uniquePending.length){
-      const removed=await db.storage.from(cfg.pendingBucket).remove(uniquePending);
-      if(removed.error)throw removed.error;
-    }
+    const publicPaths=[...new Set((images||[]).map(x=>x.object_path).filter(Boolean))];
+    const pendingPaths=[...new Set((r.photo_paths||[]).filter(Boolean))];
     if(property?.id){
       const deletedProperty=await db.from('properties').delete().eq('id',property.id);
       if(deletedProperty.error)throw deletedProperty.error;
     }
     const deletedSubmission=await db.from('submissions').delete().eq('submission_id',r.submission_id);
     if(deletedSubmission.error)throw deletedSubmission.error;
-    // Preserve owners_contacts records even when their submission/property is deleted.
+    // Database rows are removed first; a Storage failure leaves discoverable unlinked objects, not broken live listings.
+    if(publicPaths.length){const removed=await db.storage.from(cfg.publicBucket).remove(publicPaths);if(removed.error)console.warn('Public photo cleanup needs review:',removed.error);}
+    if(pendingPaths.length){const removed=await db.storage.from(cfg.pendingBucket).remove(pendingPaths);if(removed.error)console.warn('Pending photo cleanup needs review:',removed.error);}
     await log('delete','submissions_and_listing',r.submission_id);
   }
   async function review(r){
-    const isApproved=r.status==='approved';
+    const listingState=r._listingState||'Not published';
+    const isLive=listingState==='Live';
+    const isTerminal=['Sold','Leased'].includes(listingState);
+    const canApprove=!isLive&&!isTerminal;
     const outcomeLabel=r.submission_type==='Rent'?'Leased':'Sold';
     openModal('Review submission',`<p class="eyebrow">${esc(r.submission_code)}</p><h3>${esc(r.title)}</h3>
       <p class="subtle">${esc(displayType(r.submission_type))} · ${esc(r.category)} · ${esc(r.neighborhood)}</p><p><button type="button" class="secondary" id="correct-submission">Correct listing details</button></p>
@@ -781,10 +778,10 @@
       ${r.submission_type==='Sale'?'<p class="notice">Seller Commission Agreement: <strong>'+(r.seller_commission_agreed?'Agreed · '+(r.seller_commission_rate!=null?Number(r.seller_commission_rate)+'%':'Rate not recorded at submission'):'Not agreed')+'</strong>'+(r.seller_commission_agreed_at?' · '+esc(new Date(r.seller_commission_agreed_at).toLocaleString()):'')+'</p>':''}
       <div id="review-images" class="row"></div><form id="review-form">${area('Admin notes','admin_notes',r.admin_notes)}
       <p id="review-error" class="notice error" hidden></p><div class="formactions">
-        <button type="submit" class="primary" value="approve" ${isApproved?'disabled':''}>Approve & publish</button>
-        <button type="submit" value="reject" ${isApproved?'disabled':''}>Reject</button>
-        <button type="submit" value="sold" ${!isApproved?'disabled':''}>${outcomeLabel}</button>
-        <button type="submit" value="inactive" ${!isApproved?'disabled':''}>Inactive</button>
+        <button type="submit" class="primary" value="approve" ${canApprove?'':'disabled'}>Approve & publish</button>
+        <button type="submit" value="reject" ${isLive||isTerminal?'disabled':''}>Reject</button>
+        <button type="submit" value="sold" ${!isLive?'disabled':''}>${outcomeLabel}</button>
+        <button type="submit" value="inactive" ${!isLive?'disabled':''}>Inactive</button>
         <button type="submit" value="delete" class="danger">Delete permanently</button>
       </div></form>`);
     $('correct-submission').onclick=()=>editRecord('Submissions',r);
@@ -814,7 +811,8 @@
           await deleteSubmissionAndListing(r);
           modal.close();toast('Submission, listing, linked records and photos permanently deleted.');await adminPage();return;
         }
-        if(action==='approve')await publish(r);
+        let approvedPropertyId=null;
+        if(action==='approve')approvedPropertyId=await publish(r);
         if(action==='sold'||action==='inactive'){
           const publicId='PM-'+r.submission_id.replaceAll('-','').slice(0,12).toUpperCase();
           const {data:property,error:findError}=await db.from('properties').select('id').eq('public_id',publicId).maybeSingle();
@@ -827,6 +825,10 @@
         const nextStatus=action==='approve'?'approved':action==='reject'?'rejected':'approved';
         const {error:updateError}=await db.from('submissions').update({status:nextStatus,admin_notes:notes,reviewed_at:new Date().toISOString()}).eq('submission_id',r.submission_id);
         if(updateError)throw updateError;
+        if(action==='approve'){
+          const liveUpdate=await db.from('properties').update({approval_status:'approved',is_active:true,status:'Available',published_at:new Date().toISOString()}).eq('id',approvedPropertyId);
+          if(liveUpdate.error)throw liveUpdate.error;
+        }
         await log(action,'submissions',r.submission_id);modal.close();
         toast(action==='sold'?'Listing marked '+outcomeLabel+'.':action==='inactive'?'Listing marked inactive.':'Review saved');
         await adminPage();
@@ -867,10 +869,10 @@
     const linkedVerifications=await db.from('verification_records').update({property_id:p.id}).eq('submission_id',r.submission_id);if(linkedVerifications.error)throw linkedVerifications.error;
     if(pendingPaths.length){
       const clearPaths=await db.from('submissions').update({photo_paths:[]}).eq('submission_id',r.submission_id);if(clearPaths.error)throw clearPaths.error;
+      r.photo_paths=[];
       const cleanup=await db.storage.from(cfg.pendingBucket).remove(pendingPaths);if(cleanup.error)console.warn('Pending photo cleanup needs review:',cleanup.error);
     }
-    const result=await db.from('properties').update({approval_status:'approved',is_active:true,status:'Available',published_at:new Date().toISOString()}).eq('id',p.id);
-    if(result.error)throw result.error;
+    return p.id;
   }
   function info(page){
     const pages={
