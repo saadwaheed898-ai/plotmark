@@ -468,6 +468,7 @@
       if(!p)return 'Not published';
       if(p.status==='Sold'||p.status==='Leased')return p.status;
       if(!p.is_active||p.status==='Inactive')return 'Inactive';
+      if(p.approval_status==='rejected')return 'Rejected';
       if(p.approval_status!=='approved')return 'Draft';
       return 'Live';
     };
@@ -483,8 +484,9 @@
       file.canDelete=false;file.group='extra';file.status='Extra / Unlinked';file.listingLabel='No database link';
       if(file.imageRows.length){
         const states=file.imageRows.map(row=>stateOf(properties.find(p=>p.id===row.property_id)));
+        const linkedLiveSubmission=file.submissionRefs.some(sub=>stateOf(listingForSubmission(sub))==='Live');
         const liveIndex=states.findIndex(x=>x==='Live');
-        if(liveIndex>=0){file.status='Live listing';file.group='live';file.canDelete=false;}
+        if(liveIndex>=0||linkedLiveSubmission){file.status='Live listing';file.group='live';file.canDelete=false;}
         else{file.status='Not live · '+(states[0]||'Not published');file.group='not-live';file.canDelete=true;}
         const row=file.imageRows[0],property=properties.find(p=>p.id===row.property_id);
         file.listingLabel=property?.title||property?.public_id||'Listing record';
@@ -500,7 +502,7 @@
           file.status='Live listing · source protected';file.group='live';file.canDelete=false;
           file.listingLabel=liveRefs.map(x=>x.property?.title||x.property?.public_id||'Live listing').join(', ');
         }else{
-          const states=refs.map(x=>x.sub.status==='pending'?'Pending':x.sub.status==='rejected'?'Rejected':stateOf(x.property));
+          const states=refs.map(x=>x.sub.status==='pending'?'Pending':x.sub.status==='rejected'?'Rejected':x.sub.status==='approved'&&!x.property?'Approved · not published':stateOf(x.property));
           file.status=[...new Set(states)].join(' / ');file.group='not-live';file.canDelete=true;
           file.listingLabel=refs.map(x=>x.sub.title||x.sub.submission_code).join(', ');
         }
