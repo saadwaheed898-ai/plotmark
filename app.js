@@ -383,6 +383,80 @@
   async function log(action,entity,id){
     if(adminUser)await db.from('activity_logs').insert({actor_user_id:adminUser.id,action,entity_type:entity,entity_id:String(id||'')});
   }
+  function businessSettings(){
+    const cp=policy(),main=$('admin-main');
+    main.innerHTML=`<div class="eyebrow">Marketplace configuration</div><h2>Business settings</h2>
+      <p class="subtle">Set each commission independently. Switch it off to charge nobody in that payer category.</p>
+      <form id="business-form"><div class="formgrid" style="margin-top:15px">
+      ${select('Seller commission','seller_enabled',['On','Off'],cp.seller_enabled?'On':'Off')}
+      ${field('Seller rate (%)','seller','number',cp.seller,'required min="0" max="100" step="0.01"')}
+      ${select('Buyer commission','buyer_enabled',['On','Off'],cp.buyer_enabled?'On':'Off')}
+      ${field('Buyer rate (%)','buyer','number',cp.buyer,'required min="0" max="100" step="0.01"')}
+      ${select('Landlord commission','landlord_enabled',['On','Off'],cp.landlord_enabled?'On':'Off')}
+      ${field('Landlord rate (%)','landlord','number',cp.landlord,'required min="0" max="100" step="0.01"')}
+      ${select('Tenant commission','tenant_enabled',['On','Off'],cp.tenant_enabled?'On':'Off')}
+      ${field('Tenant rate (%)','tenant','number',cp.tenant,'required min="0" max="100" step="0.01"')}
+      ${area('Shahdadpur areas — one per line','areas',cityAreas.join('\n'))}</div>
+      <p id="business-error" class="notice error" hidden></p><div class="formactions"><button class="primary">Save settings</button></div></form>`;
+    $('business-form').onsubmit=async e=>{
+      e.preventDefault();const form=e.target,button=form.querySelector('button'),f=new FormData(form);button.disabled=true;
+      try{
+        const next=Object.fromEntries(['seller','buyer','landlord','tenant'].map(k=>[k,Number(f.get(k))]));
+        const enabled=Object.fromEntries(['seller','buyer','landlord','tenant'].map(k=>[k+'_enabled',f.get(k+'_enabled')==='On']));
+        const lines=k=>[...new Set(String(f.get(k)).split(/\r?\n/).map(v=>v.trim()).filter(Boolean))];
+        const areas=lines('areas');if(!areas.length)throw Error('Add at least one area.');
+        for(const [transaction,payer,key] of [['Sale','Seller','seller'],['Sale','Buyer','buyer'],['Rent','Landlord','landlord'],['Rent','Tenant','tenant']]){
+          const result=await db.from('commission_settings').update({commission_type:'percentage',commission_value:next[key],is_enabled:enabled[key+'_enabled']})
+            .eq('transaction_type',transaction).eq('payer_role',payer).select('commission_id').single();
+          if(result.error)throw result.error;
+        }
+        const result=await db.from('website_settings').upsert(
+          {setting_key:'city_areas',setting_value:areas},{onConflict:'setting_key'}).select('setting_key');
+        if(result.error||result.data?.length!==1)throw result.error||Error('Areas could not be saved.');
+        const publicPolicy={...next,...enabled};
+        const publicPolicySave=await db.from('website_settings').upsert({setting_key:'commission_policy',setting_value:publicPolicy},{onConflict:'setting_key'});if(publicPolicySave.error)throw publicPolicySave.error;
+        settings.commission_policy=publicPolicy;settings.city_areas=cityAreas=areas;
+        await log('update','business_settings','commission_policy');toast('Business settings saved');
+      }catch(err){$('business-error').hidden=false;$('business-error').textContent=error(err);}
+      finally{button.disabled=false;}
+    };
+  }
+
+  function websiteContactSettings(){
+    const main=$('admin-main');
+    main.innerHTML=`<div class="eyebrow">Public website controls</div><h2>Website & Contact</h2>
+      <p class="subtle">Changes are applied to the public website after saving.</p>
+      <form id="contact-settings-form"><div class="formgrid">
+        ${field('WhatsApp number (international format, digits only)','whatsapp_number','tel',settings.whatsapp_number||'','placeholder="923001234567"')}
+        ${field('Business contact phone','contact_phone','tel',settings.contact_phone||'','placeholder="+92 300 1234567"')}
+        ${field('Business email','contact_email','email',settings.contact_email||'','placeholder="info@example.com"')}
+        ${select('Show app install popup','install_prompt_enabled',['On','Off'],settings.install_prompt_enabled===false?'Off':'On')}
+      </div><p class="subtle">WhatsApp number should include country code 92 and no + sign or spaces. Install prompt availability depends on browser support; iPhone users will see manual Add to Home Screen instructions.</p>
+      <p id="contact-settings-error" class="notice error" hidden></p><div class="formactions"><button class="primary">Save website settings</button></div></form>`;
+    $('contact-settings-form').onsubmit=async e=>{
+      e.preventDefault();const f=new FormData(e.target),button=e.target.querySelector('button');button.disabled=true;
+      try{
+        const wa=String(f.get('whatsapp_number')||'').replace(/\\D/g,'');
+        const phone=String(f.get('contact_phone')||'').trim();
+        const email=String(f.get('contact_email')||'').trim();
+        if(wa&&!/^92[0-9]{10}$/.test(wa))throw Error('WhatsApp number must be Pakistan format 92 followed by 10 digits.');
+        if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error('Enter a valid business email.');
+        const install=f.get('install_prompt_enabled')==='On';
+        const rows=[
+          {setting_key:'whatsapp_number',setting_value:wa},
+          {setting_key:'contact_phone',setting_value:phone},
+          {setting_key:'contact_email',setting_value:email},
+          {setting_key:'install_prompt_enabled',setting_value:install}
+        ];
+        const result=await db.from('website_settings').upsert(rows,{onConflict:'setting_key'}).select('setting_key');
+        if(result.error||result.data?.length!==4)throw result.error||Error('Website settings could not be saved.');
+        settings.whatsapp_number=wa;settings.contact_phone=phone;settings.contact_email=email;settings.install_prompt_enabled=install;
+        await log('update','website_settings','contact_and_install');toast('Website contact settings saved.');
+      }catch(err){$('contact-settings-error').hidden=false;$('contact-settings-error').textContent=error(err);}
+      finally{button.disabled=false;}
+    };
+  }
+
   async function adminRoute(){
     if(recoveryMode)return;
     await loadSettings().catch(()=>{});
