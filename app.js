@@ -360,7 +360,27 @@
       let query=db.from(table).select('*');
       if(table==='submissions'||table==='properties')query=query.in('submission_type',['Sale','Rent']);
       const {data,error:e}=await query.limit(500);
-      if(e)throw e;if(current!==adminSection)return;adminRows=data||[];renderAdminRecords(current);
+      if(e)throw e;
+      if(current!==adminSection)return;
+      adminRows=data||[];
+      if(current==='Submissions'&&adminRows.length){
+        const {data:properties,error:propertyError}=await db.from('properties').select('public_id,approval_status,is_active,status').in('submission_type',['Sale','Rent']);
+        if(propertyError)throw propertyError;
+        const byPublicId=new Map((properties||[]).map(p=>[p.public_id,p]));
+        adminRows=adminRows.map(row=>{
+          const publicId='PM-'+String(row.submission_id||'').replaceAll('-','').slice(0,12).toUpperCase();
+          const listing=byPublicId.get(publicId);
+          let listingState='Not published';
+          if(listing){
+            if(listing.status==='Sold'||listing.status==='Leased')listingState=listing.status;
+            else if(!listing.is_active)listingState='Inactive';
+            else if(listing.approval_status==='approved')listingState='Live';
+            else listingState='Draft';
+          }
+          return {...row,_listingState:listingState};
+        });
+      }
+      renderAdminRecords(current);
     }catch(e){if($('admin-main'))$('admin-main').innerHTML=`<h2>${esc(current)}</h2><p class="notice error">${esc(error(e))}</p>`;}
   }
   async function unlinkedPhotosPage(){
@@ -488,6 +508,11 @@
       finally{button.disabled=false;}
     };
   }
+  function statusChip(label){
+    const value=String(label||'').toLowerCase();
+    const palette=value==='approved'||value==='live'||value==='active'?['#e5f5ec','#17633b']:value==='pending'||value==='draft'?['#fff4d6','#805400']:value==='rejected'||value==='inactive'||value==='sold'||value==='leased'?['#fce9e7','#9b3028']:['#edf1ef','#46534d'];
+    return '<span style="display:inline-flex;align-items:center;padding:5px 9px;border-radius:999px;background:'+palette[0]+';color:'+palette[1]+';font-size:12px;font-weight:700;white-space:nowrap">'+esc(label)+'</span>';
+  }
   function renderAdminRecords(section){
     const [table,key,fields]=sections[section];
     const main=$('admin-main');
@@ -497,6 +522,7 @@
     const draw=()=>{
       const q=$('record-search').value.toLowerCase();const rows=adminRows.filter(r=>JSON.stringify(r).toLowerCase().includes(q));
       $('records').innerHTML=rows.length?rows.map(r=>`<article class="record"><strong>${esc(r.title||r.name||r.full_name||r.advertiser_name||r.setting_key||r.action||r[key])}</strong>
+        ${section==='Submissions'?'<div style="display:flex;flex-wrap:wrap;gap:7px;margin:10px 0">'+statusChip(r.status)+' '+statusChip(r._listingState)+'</div>':section==='Properties'?'<div style="display:flex;flex-wrap:wrap;gap:7px;margin:10px 0">'+statusChip(r.approval_status)+' '+statusChip(r.is_active?(r.status==='Available'?'Active':r.status):'Inactive')+'</div>':''}
         <p class="subtle">${fields.slice(0,5).filter(k=>r[k]!=null).map(k=>esc(k.replaceAll('_',' '))+': '+esc(typeof r[k]==='object'?JSON.stringify(r[k]):r[k])).join(' · ')}</p>
         <div class="formactions">${section==='Submissions'?'<button data-action="review">Review</button><button data-action="edit">Correct details</button><button data-action="verifications">Verifications</button>':section==='Activity logs'?'':'<button data-action="edit">Edit</button>'}${['Properties','Property images'].includes(section)?'<button type="button" data-action="delete" class="danger">Delete</button>':''}</div></article>`).join(''):'<p class="notice">No records found.</p>';
       [...$('records').querySelectorAll('.record')].forEach((el,i)=>{
