@@ -497,7 +497,7 @@
         const result=await db.from('properties').delete().eq('id',row.id);
         if(result.error)throw result.error;
       }else return;
-      await log('delete',section==='Properties'?'properties':'property_images',row[key]||row.id);
+      await log('delete',section==='Properties'?'properties':'property_images',section==='Properties'?row.id:row.image_id);
       toast(section==='Properties'?'Listing deleted; its stored photos were removed.':'Photo and stored file deleted.');
       await adminPage();
     }catch(err){
