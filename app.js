@@ -121,7 +121,7 @@
     try{
       const snapshot={savedAt:new Date().toISOString(),listings:listings.slice(0,200)};
       const serialized=JSON.stringify(snapshot);
-      if(serialized.length<=4*1024*1024)localStorage.setItem(publicCatalogueCacheKey,serialized);
+      if(serialized.length<=1500*1024)localStorage.setItem(publicCatalogueCacheKey,serialized);
     }catch(cacheError){console.warn('Public catalogue cache was not updated:',cacheError);}
   }
   function restorePublicCatalogue(){
