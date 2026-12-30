@@ -669,6 +669,7 @@
       const existing=await db.from('property_images').select('image_id').eq('property_id',p.id).eq('object_path',dest).maybeSingle();if(existing.error)throw existing.error;
       if(!existing.data){const ins=await db.from('property_images').insert({property_id:p.id,submission_id:r.submission_id,object_path:dest,image_url:url,is_cover:i===0,sort_order:i});if(ins.error)throw ins.error;}
     }
+    const linkedVerifications=await db.from('verification_records').update({property_id:p.id}).eq('submission_id',r.submission_id);if(linkedVerifications.error)throw linkedVerifications.error;
     const result=await db.from('properties').update({approval_status:'approved',published_at:new Date().toISOString()}).eq('id',p.id);if(result.error)throw result.error;
   }
   function info(page){
