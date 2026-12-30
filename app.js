@@ -194,6 +194,7 @@
       ${field('Bedrooms','bedrooms','number','','min="0"')}
       ${field('Bathrooms','bathrooms','number','','min="0"')}
       <div class="full"><span class="eyebrow">Utilities</span><div class="row">${['Electricity','Gas','Water'].map(v=>`<label><input type="checkbox" name="utilities" value="${v}"> ${v}</label>`).join('')}</div></div>
+      <div class="full" id="seller-agreement-wrap" hidden><label class="row" style="align-items:flex-start;gap:10px"><input type="checkbox" name="seller_commission_agreed" value="yes" style="margin-top:4px"><span><strong>Seller Commission Agreement</strong><br>Main tasdeeq karta/karti hoon ke agar meri property PlotMark ke zariye sell hoti hai, to main PlotMark ko property ki final sale price ka <strong>1% commission</strong> ada karne par razamand hoon.</span></label></div>
       ${area('Description','description')}
       ${field('Owner / landlord contact name','owner_name','text','','required')}
       ${field('Private phone','owner_phone','tel','','required')}
@@ -201,12 +202,14 @@
       <label class="field"><span>Photos (up to 3 · max 5 MB each · auto-compressed)</span><input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
       </div><p id="post-error" hidden class="notice error"></p><div class="formactions"><button class="primary">Submit for review</button></div></form>`);
     const form=$('post-form');
-    const refresh=()=>{const f=form.elements;const t=f.submission_type.value;f.category.innerHTML=opts(t===types[1]?categories.filter(c=>c!=='Plot'):categories,f.category.value);f.asking_price.required=f.price_mode.value!=='Contact for Price';};
+    const refresh=()=>{const f=form.elements;const t=f.submission_type.value;f.category.innerHTML=opts(t===types[1]?categories.filter(c=>c!=='Plot'):categories,f.category.value);f.asking_price.required=f.price_mode.value!=='Contact for Price';const sale=t===types[0];$('seller-agreement-wrap').hidden=!sale;f.seller_commission_agreed.required=sale;if(!sale)f.seller_commission_agreed.checked=false;};
     form.elements.submission_type.onchange=refresh;form.elements.price_mode.onchange=refresh;refresh();
     form.onsubmit=async e=>{
       e.preventDefault();const btn=form.querySelector('button');btn.disabled=true;const f=new FormData(form);
       const files=[...form.elements.photos.files];const id=crypto.randomUUID();const paths=[];
       try{
+        const isSale=f.get('submission_type')===types[0];
+        if(isSale&&!f.get('seller_commission_agreed'))throw Error('Property Sale submit karne ke liye Seller Commission Agreement par razamandi dena zaroori hai.');
         if(files.length>3)throw Error('Please select at most 3 photos.');
         for(const file of files){
           if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024)throw Error('Choose JPEG, PNG or WebP photos up to 5 MB each.');
@@ -214,7 +217,7 @@
           const path='pending/'+id+'/'+crypto.randomUUID()+'.'+(compressed.type==='image/webp'?'webp':'jpg');
           const {error}=await db.storage.from(cfg.pendingBucket).upload(path,compressed,{contentType:compressed.type});if(error)throw error;paths.push(path);
         }
-        const row={submission_id:id,submission_code:'SUB-'+id.slice(0,8).toUpperCase(),submission_type:dbType(f.get('submission_type')),category:f.get('category'),title:f.get('title').trim(),city:'Shahdadpur',neighborhood:f.get('neighborhood').trim(),address:f.get('address'),area_value:Number(f.get('area')),area_unit:f.get('area_unit'),asking_price:f.get('asking_price')?Number(f.get('asking_price')):null,price_mode:f.get('price_mode'),description:f.get('description'),bedrooms:f.get('bedrooms')?Number(f.get('bedrooms')):null,bathrooms:f.get('bathrooms')?Number(f.get('bathrooms')):null,owner_name:f.get('owner_name'),owner_phone:f.get('owner_phone'),submitter_role:f.get('submitter_role'),utilities:f.getAll('utilities'),photo_paths:paths,status:'pending'};
+        const row={submission_id:id,submission_code:'SUB-'+id.slice(0,8).toUpperCase(),submission_type:dbType(f.get('submission_type')),seller_commission_agreed:isSale,seller_commission_agreed_at:isSale?new Date().toISOString():null,category:f.get('category'),title:f.get('title').trim(),city:'Shahdadpur',neighborhood:f.get('neighborhood').trim(),address:f.get('address'),area_value:Number(f.get('area')),area_unit:f.get('area_unit'),asking_price:f.get('asking_price')?Number(f.get('asking_price')):null,price_mode:f.get('price_mode'),description:f.get('description'),bedrooms:f.get('bedrooms')?Number(f.get('bedrooms')):null,bathrooms:f.get('bathrooms')?Number(f.get('bathrooms')):null,owner_name:f.get('owner_name'),owner_phone:f.get('owner_phone'),submitter_role:f.get('submitter_role'),utilities:f.getAll('utilities'),photo_paths:paths,status:'pending'};
         const {error}=await db.from('submissions').insert(row);if(error)throw error;
         modal.close();toast('Submission received · '+row.submission_code);
       }catch(e){$('post-error').hidden=false;$('post-error').textContent=error(e);}finally{btn.disabled=false;}
