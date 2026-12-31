@@ -590,14 +590,15 @@
       if(current==='Unlinked photos'){await unlinkedPhotosPage();return;}
       if(current==='Overview'){
         const activeAdsNow=new Date().toISOString();
-        const [submissionCount,propertyCount,adCount,pendingResult,activeAdCount]=await Promise.all([
+        const [submissionCount,propertyCount,adCount,pendingResult,pendingCount,activeAdCount]=await Promise.all([
           db.from('submissions').select('*',{count:'exact',head:true}),
           db.from('properties').select('*',{count:'exact',head:true}),
           db.from('advertisements').select('*',{count:'exact',head:true}),
           db.from('submissions').select('submission_id,submission_code,title,neighborhood,category,submission_type,photo_paths,created_at').eq('status','pending').order('created_at',{ascending:false}).limit(3),
+          db.from('submissions').select('*',{count:'exact',head:true}).eq('status','pending'),
           db.from('advertisements').select('*',{count:'exact',head:true}).eq('status','active').eq('payment_status','paid').lte('starts_at',activeAdsNow).gte('ends_at',activeAdsNow)
         ]);
-        const failure=[submissionCount,propertyCount,adCount,pendingResult,activeAdCount].find(x=>x.error);
+        const failure=[submissionCount,propertyCount,adCount,pendingResult,pendingCount,activeAdCount].find(x=>x.error);
         if(failure)throw failure.error;
         if(current!==adminSection)return;
         const pending=pendingResult.data||[];
@@ -610,16 +611,16 @@
         $('admin-main').innerHTML=`
           <div class="admin-page-heading"><div><div class="eyebrow">WORKSPACE OVERVIEW</div><h2>Dashboard</h2></div></div>
           <div class="admin-quick-actions">
-            <button class="primary" id="review-queue">Review submissions <span class="count-bubble">${pending.length||0}</span></button>
+            <button class="primary" id="review-queue">Review submissions <span class="count-bubble">${pendingCount.count??0}</span></button>
             <button id="new-admin-property">＋ &nbsp;New Property</button>
             <button id="admin-filter">▽ &nbsp;Filter</button>
           </div>
           <section class="admin-stats-grid" aria-label="Workspace statistics">
-            <article class="admin-stat-card"><div class="admin-stat-top"><span>Submissions</span></div><strong>${submissionCount.count??0}</strong><small class="admin-stat-trend">↗ +${pending.length||0} pending review</small></article>
+            <article class="admin-stat-card"><div class="admin-stat-top"><span>Submissions</span></div><strong>${submissionCount.count??0}</strong><small class="admin-stat-trend">↗ +${pendingCount.count??0} pending review</small></article>
             <article class="admin-stat-card"><div class="admin-stat-top"><span>Properties</span><span class="admin-stat-icon">▦</span></div><strong>${propertyCount.count??0}</strong></article>
             <article class="admin-stat-card admin-ad-stat"><div class="admin-stat-top"><span>Advertisements</span><span class="admin-stat-icon">⚑</span></div><strong>${adCount.count??0}</strong></article>
           </section>
-          <section class="admin-activity-strip"><div><strong>${pending.length||0}</strong><span>Pending Reviews</span></div><div><strong>${activeAdCount.count??0}</strong><span>Active Ads</span></div></section>
+          <section class="admin-activity-strip"><div><strong>${pendingCount.count??0}</strong><span>Pending Reviews</span></div><div><strong>${activeAdCount.count??0}</strong><span>Active Ads</span></div></section>
           <section class="admin-pending-section">
             <div class="admin-section-heading"><h3>Pending Submissions</h3><button type="button" class="text-button" id="all-pending">View all →</button></div>
             <div class="admin-pending-list">${pendingCards.length?pendingCards.map((p,i)=>`<article class="admin-pending-card">
