@@ -29,9 +29,13 @@
   function error(e){return e?.message||String(e||'Please try again.');}
   function header(admin=false){
     const home=window.PLOTMARK_ADMIN_PAGE?publicUrl:'/';
+    if(admin||window.PLOTMARK_ADMIN_PAGE)return `<header class="header admin-header">
+      <div class="admin-utilitybar"><button type="button" id="admin-top-menu" aria-label="Open menu">☰</button><div class="admin-utility-actions"><button type="button" id="admin-notifications" aria-label="Review notifications">♧</button><button type="button" id="admin-profile" aria-label="Admin profile">♙</button></div></div>
+      <nav class="nav admin-brandbar"><a class="admin-back" href="${home}" aria-label="Back to website">←</a><a class="brand" href="/dashboard">${logo}<span><strong>PlotMark</strong><small>Shahdadpur property marketplace</small></span></a><button id="signout">⇥ &nbsp; Sign out</button></nav>
+    </header>`;
     return `<header class="header"><nav class="nav"><a class="brand" href="${home}">${logo}<span><strong>Plot<span style="color:#287e6c">Mark</span></strong><small>Shahdadpur property marketplace</small></span></a>
-      <div class="navlinks">${admin||window.PLOTMARK_ADMIN_PAGE?`<a href="${home}">Website</a>`:`<button type="button" class="primary nav-cta" data-nav="sell">Sell</button><button type="button" class="primary nav-cta" data-nav="rent">Rent</button>`}</div>
-      ${admin?'<button id="signout">Sign out</button>':window.PLOTMARK_ADMIN_PAGE?'':'<div class="public-actions"><button class="primary" id="post">Post Property</button></div>'}</nav></header>`;
+      <div class="navlinks"><button type="button" class="primary nav-cta" data-nav="sell">Sell</button><button type="button" class="primary nav-cta" data-nav="rent">Rent</button></div>
+      <div class="public-actions"><button class="primary" id="post">Post Property</button></div></nav></header>`;
   }
   function footer(){return `<footer class="footer"><div class="container footer-inner"><div class="footer-top"><span>© PlotMark · Shahdadpur</span></div><div class="footer-links"><button type="button" id="share-app" class="share-footer">↗ Share PlotMark App</button><a href="#about">About</a><a href="#contact">Contact</a><a href="#privacy">Privacy</a><a href="#terms">Terms</a></div></div></footer>`;}
   async function shareApp(){
@@ -46,7 +50,7 @@
       else prompt('',publicUrl);
     }catch(e){if(e?.name!=='AbortError')toast('Unable to share app URL.');}
   }
-  function bindHeader(){if($('post'))$('post').onclick=()=>postForm(types[0]);if($('share-app'))$('share-app').onclick=shareApp;document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{const action=b.dataset.nav;if(action==='sell')postForm(types[0]);else if(action==='rent')postForm(types[1]);else if(action==='buy')showBuyContact();});if($('signout'))$('signout').onclick=async()=>{await db.auth.signOut();adminUser=null;route();};}
+  function bindHeader(){if($('admin-top-menu'))$('admin-top-menu').onclick=()=>{$('admin-more-panel').hidden=!$('admin-more-panel').hidden;};if($('admin-notifications'))$('admin-notifications').onclick=()=>{adminSection='Submissions';adminPage();};if($('admin-profile'))$('admin-profile').onclick=()=>{$('signout')?.click();};if($('post'))$('post').onclick=()=>postForm(types[0]);if($('share-app'))$('share-app').onclick=shareApp;document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{const action=b.dataset.nav;if(action==='sell')postForm(types[0]);else if(action==='rent')postForm(types[1]);else if(action==='buy')showBuyContact();});if($('signout'))$('signout').onclick=async()=>{await db.auth.signOut();adminUser=null;route();};}
   function showBuyContact(){
     const phone=String(settings.contact_phone||'').trim(),email=String(settings.contact_email||'').trim(),wa=String(settings.whatsapp_number||'').replace(/\D/g,'');
     const message=encodeURIComponent('Assalam-o-Alaikum, I am interested in buying a property in Shahdadpur. Please guide me.');
@@ -603,31 +607,31 @@
           catch{return p;}
         }));
         $('admin-main').innerHTML=`
-          <div class="admin-page-heading"><div><div class="eyebrow">WORKSPACE OVERVIEW</div><h2>Dashboard</h2><p class="subtle">Your Shahdadpur property marketplace at a glance.</p></div><span class="admin-live-pill"><i></i> Workspace active</span></div>
+          <div class="admin-page-heading"><div><div class="eyebrow">WORKSPACE OVERVIEW</div><h2>Dashboard</h2></div></div>
           <div class="admin-quick-actions">
-            <button class="primary" id="review-queue">▤ &nbsp;Review submissions <span class="count-bubble">${submissionCount.count??0}</span></button>
+            <button class="primary" id="review-queue">Review submissions <span class="count-bubble">${pending.length||0}</span></button>
             <button id="new-admin-property">＋ &nbsp;New Property</button>
             <button id="admin-filter">▽ &nbsp;Filter</button>
           </div>
           <section class="admin-stats-grid" aria-label="Workspace statistics">
-            <article class="admin-stat-card"><div class="admin-stat-top"><span>Submissions</span><span class="admin-stat-icon">▤</span></div><strong>${submissionCount.count??0}</strong><small>All submitted properties</small></article>
-            <article class="admin-stat-card"><div class="admin-stat-top"><span>Properties</span><span class="admin-stat-icon">▦</span></div><strong>${propertyCount.count??0}</strong><small>Recorded listings</small></article>
-            <article class="admin-stat-card"><div class="admin-stat-top"><span>Advertisements</span><span class="admin-stat-icon">⚑</span></div><strong>${adCount.count??0}</strong><small>Campaign records</small></article>
+            <article class="admin-stat-card"><div class="admin-stat-top"><span>Submissions</span></div><strong>${submissionCount.count??0}</strong><small class="admin-stat-trend">↗ +${pending.length||0} pending review</small></article>
+            <article class="admin-stat-card"><div class="admin-stat-top"><span>Properties</span><span class="admin-stat-icon">▦</span></div><strong>${propertyCount.count??0}</strong></article>
+            <article class="admin-stat-card admin-ad-stat"><div class="admin-stat-top"><span>Advertisements</span><span class="admin-stat-icon">⚑</span></div><strong>${adCount.count??0}</strong></article>
           </section>
-          <section class="admin-activity-strip"><div><strong>${pending.length||0}</strong><span>Pending reviews shown</span></div><div><strong>${activeResult.count??0}</strong><span>Active listings</span></div></section>
+          <section class="admin-activity-strip"><div><strong>${pending.length||0}</strong><span>Pending Reviews</span></div><div><strong>${activeResult.count??0}</strong><span>Active Ads</span></div></section>
           <section class="admin-pending-section">
-            <div class="admin-section-heading"><div><div class="eyebrow">ACTION REQUIRED</div><h3>Pending submissions</h3></div><button type="button" class="text-button" id="all-pending">View all →</button></div>
+            <div class="admin-section-heading"><h3>Pending Submissions</h3><button type="button" class="text-button" id="all-pending">View all →</button></div>
             <div class="admin-pending-list">${pendingCards.length?pendingCards.map((p,i)=>`<article class="admin-pending-card">
               <div class="admin-pending-thumb">${p._thumb?'<img src="'+esc(p._thumb)+'" alt="">':p.category==='House'?'⌂':p.category==='Shop'?'▣':p.category==='Plot'?'▱':'▦'}</div>
-              <div class="admin-pending-info"><span class="admin-pending-status">Pending review</span><strong>${esc(p.title||'Untitled property')}</strong><small>${esc(p.neighborhood||'Shahdadpur')} · ${esc(p.category||'Property')} · ${esc(p.submission_type||'')}</small></div>
-              <div class="admin-pending-actions"><button type="button" class="primary" data-pending-review="${esc(p.submission_id)}">Review</button></div>
+              <div class="admin-pending-info"><span class="admin-pending-status">Pending Review</span><strong>${esc(p.title||'Untitled property')}</strong><small>⌖ ${esc(p.neighborhood||'Shahdadpur')}</small></div>
+              <div class="admin-pending-actions"><button type="button" class="primary" data-pending-review="${esc(p.submission_id)}">Approve</button><button type="button" data-pending-details="${esc(p.submission_id)}">View Details</button></div>
             </article>`).join(''):'<div class="admin-empty"><span>✓</span><strong>All caught up</strong><p>No pending submissions right now.</p></div>'}</div>
           </section>`;
         $('review-queue').onclick=()=>{adminSection='Submissions';adminPage();};
         $('all-pending').onclick=()=>{adminSection='Submissions';adminPage();};
         $('new-admin-property').onclick=()=>{adminSection='Properties';adminPage().then(()=>setTimeout(()=>$('new-record')?.click(),0));};
         $('admin-filter').onclick=()=>{adminSection='Submissions';adminPage().then(()=>setTimeout(()=>$('record-search')?.focus(),0));};
-        document.querySelectorAll('[data-pending-review]').forEach(btn=>btn.onclick=async()=>{const id=btn.dataset.pendingReview;const row=pending.find(x=>x.submission_id===id);if(row)review(row);});
+        document.querySelectorAll('[data-pending-review],[data-pending-details]').forEach(btn=>btn.onclick=async()=>{const id=btn.dataset.pendingReview||btn.dataset.pendingDetails;const row=pending.find(x=>x.submission_id===id);if(row)review(row);});
         return;
       }
       const [table,key]=sections[current];
