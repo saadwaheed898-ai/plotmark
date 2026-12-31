@@ -972,6 +972,7 @@
         if(section==='Advertisements'){
           if(!changes.starts_at||!changes.ends_at||new Date(changes.ends_at)<=new Date(changes.starts_at))throw Error('End date must be after start date.');
           changes.starts_at=new Date(changes.starts_at).toISOString();changes.ends_at=new Date(changes.ends_at).toISOString();
+          if(changes.status==='active'&&(changes.payment_status??row?.payment_status)!=='paid')throw Error('Mark the advertisement payment as Paid before activating it.');
           if(changes.status==='active'){
             const {data:active,error:e}=await db.from('advertisements').select('ad_id').eq('status','active');
             if(e)throw e;
