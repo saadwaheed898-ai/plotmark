@@ -324,7 +324,7 @@
       <datalist id="city-areas">${opts(cityAreas)}</datalist>
       ${field('Private address','address','text','','maxlength="250"')}
       ${field('Size','area','number','','required min="0.01" step="any"')}
-      ${select('Unit','area_unit',['sq ft','sq yd','marla','kanal','acre'])}
+      ${select('Unit','area_unit',['sq ft','sq yd','marla','kanal','acre'],'sq ft','required')}
       ${select('Price display','price_mode',['Exact','Negotiable','Contact for Price'])}
       ${field('Asking price (PKR)','asking_price','number','','min="1" step="any"')}
       <div class="full" id="bedroom-field">
@@ -338,7 +338,7 @@
       ${area('Description','description')}
       ${field('Owner / landlord contact name','owner_name','text','','required minlength="2" maxlength="120"')}
       ${field('Private phone','owner_phone','tel','','required minlength="7" maxlength="20" pattern="[0-9+() -]{7,20}"')}
-      ${select('Submitter role','submitter_role',['owner','agent','landlord'])}
+      ${select('Submitter role','submitter_role',['owner','agent','landlord'],'owner','required')}
       <label class="field"><span>Photos (up to 3 · max 10 MB each · auto-compressed)</span><input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
       </div><p id="post-error" hidden class="notice error"></p><div class="formactions"><button class="primary">Submit for review</button></div></form>`);
     const form=$('post-form');
@@ -362,6 +362,7 @@
         const bathrooms=f.get('bathrooms')?Number(f.get('bathrooms')):null;
         const ownerPhone=String(f.get('owner_phone')||'').trim();
         const phoneDigits=ownerPhone.replace(/\D/g,'');
+        const submitterRole=String(f.get('submitter_role')||'').trim();
         if(!['Sale','Rent'].includes(dbType(f.get('submission_type'))))throw Error('Please select Property for Sale or Property for Rent.');
         if(!categories.includes(category)||(category==='Plot'&&!isSale))throw Error('Selected property category is not supported for this listing type.');
         if(title.length<5||title.length>120)throw Error('Property title must be between 5 and 120 characters.');
@@ -373,6 +374,7 @@
         if(description.length>3000)throw Error('Description cannot exceed 3,000 characters.');
         if(ownerName.length<2||ownerName.length>120)throw Error('Owner / landlord name must be between 2 and 120 characters.');
         if(phoneDigits.length<7||phoneDigits.length>15)throw Error('Owner / landlord ka valid phone number enter karein.');
+        if(!['owner','agent','landlord'].includes(submitterRole))throw Error('Please select a valid submitter role.');
         if(bedrooms!==null&&(!Number.isInteger(bedrooms)||bedrooms<0||!['House','Flat','Residential'].includes(category)))throw Error('Bedrooms are only allowed for House, Flat or Residential properties.');
         if(bathrooms!==null&&(!Number.isInteger(bathrooms)||bathrooms<0||category==='Plot'))throw Error('Bathrooms are not allowed for Plot properties.');
         const utilities=f.getAll('utilities');
@@ -396,7 +398,7 @@
           category,title,city:'Shahdadpur',neighborhood,address:f.get('address'),
           area_value:areaValue,area_unit:f.get('area_unit'),asking_price:askingPrice,
           price_mode:priceMode,description,bedrooms,bathrooms,owner_name:ownerName,
-          owner_phone:ownerPhone,submitter_role:f.get('submitter_role'),utilities,
+          owner_phone:ownerPhone,submitter_role:submitterRole,utilities,
           photo_paths:paths,status:'pending'
         };
         const {error}=await db.from('submissions').insert(row);
