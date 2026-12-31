@@ -589,14 +589,15 @@
       if(current==='Website & Contact'){websiteContactSettings();return;}
       if(current==='Unlinked photos'){await unlinkedPhotosPage();return;}
       if(current==='Overview'){
-        const [submissionCount,propertyCount,adCount,pendingResult,activeResult]=await Promise.all([
+        const activeAdsNow=new Date().toISOString();
+        const [submissionCount,propertyCount,adCount,pendingResult,activeAdCount]=await Promise.all([
           db.from('submissions').select('*',{count:'exact',head:true}),
           db.from('properties').select('*',{count:'exact',head:true}),
           db.from('advertisements').select('*',{count:'exact',head:true}),
           db.from('submissions').select('submission_id,submission_code,title,neighborhood,category,submission_type,photo_paths,created_at').eq('status','pending').order('created_at',{ascending:false}).limit(3),
-          db.from('properties').select('*',{count:'exact',head:true}).eq('is_active',true).eq('approval_status','approved').eq('status','Available')
+          db.from('advertisements').select('*',{count:'exact',head:true}).eq('status','active').eq('payment_status','paid').lte('starts_at',activeAdsNow).gte('ends_at',activeAdsNow)
         ]);
-        const failure=[submissionCount,propertyCount,adCount,pendingResult,activeResult].find(x=>x.error);
+        const failure=[submissionCount,propertyCount,adCount,pendingResult,activeAdCount].find(x=>x.error);
         if(failure)throw failure.error;
         if(current!==adminSection)return;
         const pending=pendingResult.data||[];
@@ -618,7 +619,7 @@
             <article class="admin-stat-card"><div class="admin-stat-top"><span>Properties</span><span class="admin-stat-icon">▦</span></div><strong>${propertyCount.count??0}</strong></article>
             <article class="admin-stat-card admin-ad-stat"><div class="admin-stat-top"><span>Advertisements</span><span class="admin-stat-icon">⚑</span></div><strong>${adCount.count??0}</strong></article>
           </section>
-          <section class="admin-activity-strip"><div><strong>${pending.length||0}</strong><span>Pending Reviews</span></div><div><strong>${activeResult.count??0}</strong><span>Active Ads</span></div></section>
+          <section class="admin-activity-strip"><div><strong>${pending.length||0}</strong><span>Pending Reviews</span></div><div><strong>${activeAdCount.count??0}</strong><span>Active Ads</span></div></section>
           <section class="admin-pending-section">
             <div class="admin-section-heading"><h3>Pending Submissions</h3><button type="button" class="text-button" id="all-pending">View all →</button></div>
             <div class="admin-pending-list">${pendingCards.length?pendingCards.map((p,i)=>`<article class="admin-pending-card">
