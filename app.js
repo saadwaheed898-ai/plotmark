@@ -556,27 +556,75 @@
   }
   async function adminPage(){
     if(window.PLOTMARK_ADMIN_PAGE)history.replaceState(null,'','/dashboard');
-    app.innerHTML=header(true)+`<div class="admin"><aside class="sidebar"><div class="eyebrow" style="color:#b8d3c5;padding:7px">Admin workspace</div>
-      ${['Overview','Business settings','Website & Contact','Unlinked photos',...Object.keys(sections)].map(s=>`<button data-section="${esc(s)}" class="${s===adminSection?'active':''}">${esc(s)}</button>`).join('')}</aside>
-      <main class="adminmain" id="admin-main"><p class="subtle">Loading workspace…</p></main></div>`;
-    bindHeader();document.querySelectorAll('[data-section]').forEach(b=>b.onclick=()=>{adminSection=b.dataset.section;adminPage();});
+    const allSections=['Overview','Submissions','Properties','Deals & transactions','Business settings','Website & Contact','Advertisements','Owners & contacts','Property images','Property features','Unlinked photos','Website settings','Admin users','Activity logs'];
+    const navItem=(label,icon)=>`<button type="button" data-admin-section="${esc(label)}" class="${label===adminSection?'active':''}"><span class="admin-nav-icon">${icon}</span><span>${esc(label)}</span></button>`;
+    app.innerHTML=header(true)+`<div class="admin-layout">
+      <aside class="sidebar" aria-label="Admin navigation">
+        <div class="sidebar-label">WORKSPACE</div>
+        ${navItem('Overview','⌂')}${navItem('Submissions','▤')}${navItem('Properties','▦')}${navItem('Deals & transactions','⇄')}
+        <div class="sidebar-label">MANAGEMENT</div>
+        ${allSections.filter(x=>!['Overview','Submissions','Properties','Deals & transactions'].includes(x)).map(x=>navItem(x,'◦')).join('')}
+      </aside>
+      <main class="adminmain" id="admin-main"><div class="admin-loading"><span class="loading-dot"></span> Loading workspace…</div></main>
+      <nav class="admin-bottomnav" aria-label="Main navigation">
+        ${navItem('Overview','⌂')}${navItem('Submissions','▤')}${navItem('Properties','▦')}${navItem('Deals & transactions','⇄')}
+        <button type="button" data-admin-more="true"><span class="admin-nav-icon">☰</span><span>More</span></button>
+      </nav>
+      <div class="admin-more-panel" id="admin-more-panel" hidden>
+        <div class="admin-more-head"><strong>More tools</strong><button type="button" id="close-admin-more">✕</button></div>
+        ${allSections.filter(x=>!['Overview','Submissions','Properties','Deals & transactions'].includes(x)).map(x=>navItem(x,'◦')).join('')}
+      </div>
+    </div>`;
+    bindHeader();
+    document.querySelectorAll('[data-admin-section]').forEach(b=>b.onclick=()=>{adminSection=b.dataset.adminSection;adminPage();});
+    $('close-admin-more')?.addEventListener('click',()=>{$('admin-more-panel').hidden=true;});
+    document.querySelector('[data-admin-more]')?.addEventListener('click',()=>{$('admin-more-panel').hidden=!$('admin-more-panel').hidden;});
     const current=adminSection;
     try{
       if(current==='Business settings'){businessSettings();return;}
       if(current==='Website & Contact'){websiteContactSettings();return;}
       if(current==='Unlinked photos'){await unlinkedPhotosPage();return;}
       if(current==='Overview'){
-        const results=await Promise.all(['submissions','properties','advertisements'].map(t=>db.from(t).select('*',{count:'exact',head:true})));
-        if(results.some(r=>r.error))throw results.find(r=>r.error).error;
+        const [submissionCount,propertyCount,adCount,pendingResult,activeResult]=await Promise.all([
+          db.from('submissions').select('*',{count:'exact',head:true}),
+          db.from('properties').select('*',{count:'exact',head:true}),
+          db.from('advertisements').select('*',{count:'exact',head:true}),
+          db.from('submissions').select('submission_id,submission_code,title,neighborhood,category,submission_type,photo_paths,created_at').eq('status','pending').order('created_at',{ascending:false}).limit(3),
+          db.from('properties').select('*',{count:'exact',head:true}).eq('is_active',true).eq('approval_status','approved').eq('status','Available')
+        ]);
+        const failure=[submissionCount,propertyCount,adCount,pendingResult,activeResult].find(x=>x.error);
+        if(failure)throw failure.error;
         if(current!==adminSection)return;
-        $('admin-main').innerHTML=`<div class="eyebrow">Workspace overview</div><h2>Dashboard</h2><div class="stats">
-          ${results.map((r,i)=>`<div class="stat"><span class="subtle">${['Submissions','Properties','Advertisements'][i]}</span><strong>${r.count??0}</strong></div>`).join('')}</div>
-          <button class="primary" id="review-queue">Review submissions</button>`;
-        $('review-queue').onclick=()=>{adminSection='Submissions';adminPage();};return;
+        const pending=pendingResult.data||[];
+        $('admin-main').innerHTML=`
+          <div class="admin-page-heading"><div><div class="eyebrow">WORKSPACE OVERVIEW</div><h2>Dashboard</h2><p class="subtle">Your Shahdadpur property marketplace at a glance.</p></div><span class="admin-live-pill"><i></i> Workspace active</span></div>
+          <div class="admin-quick-actions">
+            <button class="primary" id="review-queue">▤ &nbsp;Review submissions <span class="count-bubble">${submissionCount.count??0}</span></button>
+            <button id="new-admin-property">＋ &nbsp;New Property</button>
+            <button id="admin-filter">▽ &nbsp;Filter</button>
+          </div>
+          <section class="admin-stats-grid" aria-label="Workspace statistics">
+            <article class="admin-stat-card"><div class="admin-stat-top"><span>Submissions</span><span class="admin-stat-icon">▤</span></div><strong>${submissionCount.count??0}</strong><small>All submitted properties</small></article>
+            <article class="admin-stat-card"><div class="admin-stat-top"><span>Properties</span><span class="admin-stat-icon">▦</span></div><strong>${propertyCount.count??0}</strong><small>Recorded listings</small></article>
+            <article class="admin-stat-card"><div class="admin-stat-top"><span>Advertisements</span><span class="admin-stat-icon">⚑</span></div><strong>${adCount.count??0}</strong><small>Campaign records</small></article>
+          </section>
+          <section class="admin-activity-strip"><div><strong>${pending.length||0}</strong><span>Pending reviews shown</span></div><div><strong>${activeResult.count??0}</strong><span>Active listings</span></div></section>
+          <section class="admin-pending-section">
+            <div class="admin-section-heading"><div><div class="eyebrow">ACTION REQUIRED</div><h3>Pending submissions</h3></div><button type="button" class="text-button" id="all-pending">View all →</button></div>
+            <div class="admin-pending-list">${pending.length?pending.map((p,i)=>`<article class="admin-pending-card">
+              <div class="admin-pending-thumb">${p.category==='House'?'⌂':p.category==='Shop'?'▣':p.category==='Plot'?'▱':'▦'}</div>
+              <div class="admin-pending-info"><span class="admin-pending-status">Pending review</span><strong>${esc(p.title||'Untitled property')}</strong><small>${esc(p.neighborhood||'Shahdadpur')} · ${esc(p.category||'Property')} · ${esc(p.submission_type||'')}</small></div>
+              <div class="admin-pending-actions"><button type="button" class="primary" data-pending-review="${esc(p.submission_id)}">Review</button></div>
+            </article>`).join(''):'<div class="admin-empty"><span>✓</span><strong>All caught up</strong><p>No pending submissions right now.</p></div>'}</div>
+          </section>`;
+        $('review-queue').onclick=()=>{adminSection='Submissions';adminPage();};
+        $('all-pending').onclick=()=>{adminSection='Submissions';adminPage();};
+        $('new-admin-property').onclick=()=>{adminSection='Properties';adminPage().then(()=>setTimeout(()=>$('new-record')?.click(),0));};
+        $('admin-filter').onclick=()=>{adminSection='Submissions';adminPage().then(()=>setTimeout(()=>$('record-search')?.focus(),0));};
+        document.querySelectorAll('[data-pending-review]').forEach(btn=>btn.onclick=async()=>{const id=btn.dataset.pendingReview;const row=pending.find(x=>x.submission_id===id);if(row)review(row);});
+        return;
       }
       const [table,key]=sections[current];
-      let query=db.from(table).select('*');
-      if(table==='submissions'||table==='properties')query=query.in('submission_type',['Sale','Rent']);
       const data=await fetchAllAdminRows(()=>{
         let paged=db.from(table).select('*');
         if(table==='submissions'||table==='properties')paged=paged.in('submission_type',['Sale','Rent']);
@@ -591,17 +639,12 @@
           const publicId='PM-'+String(row.submission_id||'').replaceAll('-','').slice(0,12).toUpperCase();
           const listing=byPublicId.get(publicId);
           let listingState='Not published';
-          if(listing){
-            if(listing.status==='Sold'||listing.status==='Leased')listingState=listing.status;
-            else if(!listing.is_active)listingState='Inactive';
-            else if(listing.approval_status==='approved')listingState='Live';
-            else listingState='Draft';
-          }
+          if(listing){if(listing.status==='Sold'||listing.status==='Leased')listingState=listing.status;else if(!listing.is_active)listingState='Inactive';else if(listing.approval_status==='approved')listingState='Live';else listingState='Draft';}
           return {...row,_listingState:listingState};
         });
       }
       renderAdminRecords(current);
-    }catch(e){if($('admin-main'))$('admin-main').innerHTML=`<h2>${esc(current)}</h2><p class="notice error">${esc(error(e))}</p>`;}
+    }catch(e){if($('admin-main'))$('admin-main').innerHTML=`<div class="admin-error"><h2>${esc(current)}</h2><p class="notice error">${esc(error(e))}</p></div>`;}
   }
   async function listStorageImages(bucketName,prefix=''){
     const bucket=db.storage.from(bucketName),files=[];
