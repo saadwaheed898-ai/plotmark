@@ -11,5 +11,4 @@ for(const file of ['app.js','style.css','supabase.js','config.js','icon-192.png'
 const html=fs.readFileSync(path.join(root,'admin-panel','index.html'),'utf8')
   .replace('<script src="./supabase.js">','<script>window.PLOTMARK_ADMIN_PAGE=true;</script>\n  <script src="./supabase.js">');
 fs.writeFileSync(path.join(out,'index.html'),html);
-fs.writeFileSync(path.join(out,'_redirects'),'/* /index.html 200\n');
 console.log('PlotMark admin site built in admin-dist/');
