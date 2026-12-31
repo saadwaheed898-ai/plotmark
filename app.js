@@ -398,7 +398,7 @@
           category,title,city:'Shahdadpur',neighborhood,address:f.get('address'),
           area_value:areaValue,area_unit:f.get('area_unit'),asking_price:askingPrice,
           price_mode:priceMode,description,bedrooms,bathrooms,owner_name:ownerName,
-          owner_phone:ownerPhone,submitter_role:submitterRole,utilities,
+          owner_phone:phoneDigits,submitter_role:submitterRole,utilities,
           photo_paths:paths,status:'pending'
         };
         const {error}=await db.from('submissions').insert(row);
