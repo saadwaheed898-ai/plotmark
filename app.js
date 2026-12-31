@@ -596,6 +596,12 @@
         if(failure)throw failure.error;
         if(current!==adminSection)return;
         const pending=pendingResult.data||[];
+        const pendingCards=await Promise.all(pending.map(async p=>{
+          const path=(p.photo_paths||[])[0];
+          if(!path)return p;
+          try{const signed=await db.storage.from(cfg.pendingBucket).createSignedUrl(path,600);return {...p,_thumb:signed.error?null:signed.data?.signedUrl};}
+          catch{return p;}
+        }));
         $('admin-main').innerHTML=`
           <div class="admin-page-heading"><div><div class="eyebrow">WORKSPACE OVERVIEW</div><h2>Dashboard</h2><p class="subtle">Your Shahdadpur property marketplace at a glance.</p></div><span class="admin-live-pill"><i></i> Workspace active</span></div>
           <div class="admin-quick-actions">
@@ -611,8 +617,8 @@
           <section class="admin-activity-strip"><div><strong>${pending.length||0}</strong><span>Pending reviews shown</span></div><div><strong>${activeResult.count??0}</strong><span>Active listings</span></div></section>
           <section class="admin-pending-section">
             <div class="admin-section-heading"><div><div class="eyebrow">ACTION REQUIRED</div><h3>Pending submissions</h3></div><button type="button" class="text-button" id="all-pending">View all →</button></div>
-            <div class="admin-pending-list">${pending.length?pending.map((p,i)=>`<article class="admin-pending-card">
-              <div class="admin-pending-thumb">${p.category==='House'?'⌂':p.category==='Shop'?'▣':p.category==='Plot'?'▱':'▦'}</div>
+            <div class="admin-pending-list">${pendingCards.length?pendingCards.map((p,i)=>`<article class="admin-pending-card">
+              <div class="admin-pending-thumb">${p._thumb?'<img src="'+esc(p._thumb)+'" alt="">':p.category==='House'?'⌂':p.category==='Shop'?'▣':p.category==='Plot'?'▱':'▦'}</div>
               <div class="admin-pending-info"><span class="admin-pending-status">Pending review</span><strong>${esc(p.title||'Untitled property')}</strong><small>${esc(p.neighborhood||'Shahdadpur')} · ${esc(p.category||'Property')} · ${esc(p.submission_type||'')}</small></div>
               <div class="admin-pending-actions"><button type="button" class="primary" data-pending-review="${esc(p.submission_id)}">Review</button></div>
             </article>`).join(''):'<div class="admin-empty"><span>✓</span><strong>All caught up</strong><p>No pending submissions right now.</p></div>'}</div>
