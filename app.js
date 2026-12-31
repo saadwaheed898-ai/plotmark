@@ -198,9 +198,9 @@
   function renderHome(){
     const tabs=['All properties','For sale','For rent'];
     app.innerHTML=header()+`<section class="hero"><div class="container hero-content">
-      <h1>Find your next<br>property.</h1>
-      <p>Explore homes, plots and rentals in Shahdadpur with listings reviewed by the PlotMark team.</p>
-      <div class="trust"><span>✓ Admin-reviewed listings</span><span>♙ Private contact details</span></div>
+      <h1>Shahdadpur ki property,<br>ab ek hi jagah!</h1>
+      <p>Apni property sale ya rent par dein, ya apne liye ghar, plot aur commercial property khareedein ya kiraye par lein. PlotMark ke saath property ka safar banayein asaan aur bharosaymand.</p>
+      <div class="trust"><span>✓ Har listing admin ki jaanch ke baad publish hoti hai</span><span>♙ Aapki zaati maloomat mehfooz rakhi jati hain</span></div>
     </div></section>
     <div class="container public-home-content">${offlineCatalogue?offlineCatalogueNotice():''}
       <section class="searchbox">
