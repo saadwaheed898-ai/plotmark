@@ -199,26 +199,39 @@
   }
   function renderHome(){
     const saved=location.hash==='#saved';
-    const isHome=!location.hash||location.hash==='#home';
     const tabs=['All properties','For sale','For rent'];
-    const cp=policy();
-    app.innerHTML=header()+`<section class="hero"><div class="container"><h1>Apni Pasand Ki<br><em>Property Talaash Karein</em></h1><p>Shahdadpur mein ghar, plots aur kiraye ki properties dekhein. PlotMark ki team har listing ko review karne ke baad public ke liye publish karti hai.</p><div class="trust"><span>Admin ki jaanch ke baad listings</span><span>Aapki zaati rabta maloomat mehfooz</span><span>Property Sale par sirf Seller se ${cp.seller_enabled?Number(cp.seller)||0:0}% commission</span></div></div></section>
-      <div class="container">${offlineCatalogue?offlineCatalogueNotice():''}<section class="searchbox"><div class="searchtop"><div><div class="eyebrow">Property search</div><h2>Explore the market</h2></div>
-      <div class="tabs">${tabs.map(t=>`<button data-tab="${t}" class="${filter.type===t?'active':''}">${t}</button>`).join('')}</div></div>
-      <form id="search" class="searchfields">${select('Area in Shahdadpur','area',['All areas',...Array.from(new Set([...cityAreas,...listings.map(p=>p.neighborhood).filter(Boolean)]))],filter.area||'All areas')}
-      ${select('Property type','category',['All types',...categoriesFor()],filter.category||'All types')}
-      ${field('Property ID','id','text',filter.id,'placeholder="e.g. PM-59F7F9784229"')}
-      ${field('Min budget (PKR)','min_price','number',filter.minPrice,'min="1" step="1" placeholder="Minimum"')}
-      ${field('Max budget (PKR)','max_price','number',filter.maxPrice,'min="1" step="1" placeholder="Maximum"')}<button class="primary">⌕ Search</button></form></section>
+    app.innerHTML=header()+`<section class="hero"><div class="container hero-content">
+      <h1>Find your next<br>property.</h1>
+      <p>Explore homes, plots and rentals in Shahdadpur with listings reviewed by the PlotMark team.</p>
+      <div class="trust"><span>✓ Admin-reviewed listings</span><span>♙ Private contact details</span></div>
+    </div></section>
+    <div class="container public-home-content">${offlineCatalogue?offlineCatalogueNotice():''}
+      <section class="searchbox">
+        <div class="searchtop"><div><div class="eyebrow">Property search</div><h2>Explore the market</h2></div>
+          <div class="tabs">${tabs.map(t=>`<button type="button" data-tab="${t}" class="${filter.type===t?'active':''}">${t}</button>`).join('')}</div>
+        </div>
+        <form id="search" class="searchfields">
+          ${select('Area in Shahdadpur','area',['All areas',...Array.from(new Set([...cityAreas,...listings.map(p=>p.neighborhood).filter(Boolean)]))],filter.area||'All areas')}
+          ${select('Property type','category',['All types',...categoriesFor()],filter.category||'All types')}
+          ${field('Property ID','id','text',filter.id,'placeholder="e.g. PM-000001"')}
+          <button class="primary search-submit">⌕ &nbsp; Search</button>
+          <details class="budget-filters"><summary>Budget filters</summary><div class="budget-fields">
+            ${field('Minimum budget (PKR)','min_price','number',filter.minPrice,'min="1" step="1" placeholder="Minimum price"')}
+            ${field('Maximum budget (PKR)','max_price','number',filter.maxPrice,'min="1" step="1" placeholder="Maximum price"')}
+          </div></details>
+        </form>
+      </section>
       ${adBlock()}
       <section class="collection"><div class="sectionhead"><div><div class="eyebrow">Property collection</div><h2 class="section-title">${saved?'Saved properties':'Explore properties'}</h2><p class="subtle" id="result-count"></p></div>
-      ${select('Sort by','sort',['Recent','Price low to high','Price high to low'],filter.sort)}</div><div id="results"></div></section></div>`+footer();
+        ${select('Sort by','sort',['Recent','Price low to high','Price high to low'],filter.sort)}
+      </div><div id="results"></div></section>
+    </div>`+footer();
     bindHeader();
-    document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{filter.type=b.dataset.tab;filter.category='';listingPage=1;if(saved)location.hash='home';else renderHome();});
+    document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{filter.type=b.dataset.tab;filter.category='';listingPage=1;renderHome();});
     $('search').onsubmit=e=>{
       e.preventDefault();const f=new FormData(e.target);
       const min=f.get('min_price')?Number(f.get('min_price')):null,max=f.get('max_price')?Number(f.get('max_price')):null;
-      if(min!==null&&max!==null&&min>max){toast('Maximum budget minimum budget se kam nahi ho sakta.');return;}
+      if(min!==null&&max!==null&&min>max){toast('Maximum budget cannot be lower than minimum budget.');return;}
       filter.area=f.get('area')==='All areas'?'':f.get('area');filter.category=f.get('category')==='All types'?'':f.get('category');filter.id=f.get('id').trim();filter.minPrice=min;filter.maxPrice=max;listingPage=1;renderCards();
     };
     document.querySelector('[name=sort]').onchange=e=>{filter.sort=e.target.value;listingPage=1;renderCards();};
