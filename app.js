@@ -29,7 +29,7 @@
   function error(e){return e?.message||String(e||'Please try again.');}
   function header(admin=false){
     const home=window.PLOTMARK_ADMIN_PAGE?publicUrl:'/';
-    if(admin||window.PLOTMARK_ADMIN_PAGE)return `<header class="header admin-header">
+    if(admin)return `<header class="header admin-header">
       <div class="admin-utilitybar"><button type="button" id="admin-top-menu" aria-label="Open menu">☰</button><div class="admin-utility-actions"><button type="button" id="admin-notifications" aria-label="Review notifications">♧</button><button type="button" id="admin-profile" aria-label="Admin profile">♙</button></div></div>
       <nav class="nav admin-brandbar"><a class="admin-back" href="${home}" aria-label="Back to website">←</a><a class="brand" href="/dashboard">${logo}<span><strong>PlotMark</strong><small>Shahdadpur property marketplace</small></span></a><button id="signout">⇥ &nbsp; Sign out</button></nav>
     </header>`;
@@ -50,7 +50,7 @@
       else prompt('',publicUrl);
     }catch(e){if(e?.name!=='AbortError')toast('Unable to share app URL.');}
   }
-  function bindHeader(){if($('admin-top-menu'))$('admin-top-menu').onclick=()=>{$('admin-more-panel').hidden=!$('admin-more-panel').hidden;};if($('admin-notifications'))$('admin-notifications').onclick=()=>{adminSection='Submissions';adminPage();};if($('admin-profile'))$('admin-profile').onclick=()=>{$('signout')?.click();};if($('post'))$('post').onclick=()=>postForm(types[0]);if($('share-app'))$('share-app').onclick=shareApp;document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{const action=b.dataset.nav;if(action==='sell')postForm(types[0]);else if(action==='rent')postForm(types[1]);else if(action==='buy')showBuyContact();});if($('signout'))$('signout').onclick=async()=>{await db.auth.signOut();adminUser=null;route();};}
+  function bindHeader(){if($('admin-top-menu'))$('admin-top-menu').onclick=()=>{$('admin-more-panel').hidden=!$('admin-more-panel').hidden;};if($('admin-notifications'))$('admin-notifications').onclick=()=>{adminSection='Submissions';adminPage();};if($('admin-profile'))$('admin-profile').onclick=()=>{const panel=$('admin-more-panel');if(panel)panel.hidden=!panel.hidden;};if($('post'))$('post').onclick=()=>postForm(types[0]);if($('share-app'))$('share-app').onclick=shareApp;document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{const action=b.dataset.nav;if(action==='sell')postForm(types[0]);else if(action==='rent')postForm(types[1]);else if(action==='buy')showBuyContact();});if($('signout'))$('signout').onclick=async()=>{await db.auth.signOut();adminUser=null;route();};}
   function showBuyContact(){
     const phone=String(settings.contact_phone||'').trim(),email=String(settings.contact_email||'').trim(),wa=String(settings.whatsapp_number||'').replace(/\D/g,'');
     const message=encodeURIComponent('Assalam-o-Alaikum, I am interested in buying a property in Shahdadpur. Please guide me.');
