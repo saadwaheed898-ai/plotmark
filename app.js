@@ -1207,7 +1207,7 @@
     let contactDetails='';
     if(page==='contact'){
       const phone=String(settings.contact_phone||'').trim(),email=String(settings.contact_email||'').trim(),wa=String(settings.whatsapp_number||'').replace(/\\D/g,'');
-      const message=encodeURIComponent('Assalam-o-Alaikum!\\nPlotMark se rabta karne ka shukriya. Barah-e-karam batayein, hum aapki kis tarah madad kar sakte hain?\\n\\nShukriya,\\nPlotMark');
+      const message=encodeURIComponent('Assalam-o-Alaikum!\nPlotMark se rabta karne ka shukriya. Barah-e-karam batayein, hum aapki kis tarah madad kar sakte hain?\n\nShukriya,\nPlotMark');
       contactDetails='<section class="info-section"><h2>Contact Details</h2><div class="contact-panel">'+(wa?'<a class="primary info-contact-btn" href="https://wa.me/'+esc(wa)+'?text='+message+'" target="_blank" rel="noopener">WhatsApp Par Rabta Karein</a>':'')+(phone?'<p><strong>Phone:</strong> <a href="tel:'+esc(phone)+'">'+esc(phone)+'</a></p>':'')+(email?'<p><strong>Email:</strong> <a href="mailto:'+esc(email)+'">'+esc(email)+'</a></p>':'')+(!wa&&!phone&&!email?'<p class="subtle">Contact details filhal dastiyab nahi hain.</p>':'')+'</div></section>';
     }
     app.innerHTML=header()+'<main class="container collection info-page"><a class="back-home" href="#home">← Home</a><div class="info-intro"><div class="eyebrow">PlotMark · Shahdadpur</div><h1 class="section-title">'+data.title+'</h1><p class="subtle">'+esc(data.intro)+'</p></div>'+adBlock()+sectionHtml+contactDetails+'</main>'+footer();
