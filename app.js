@@ -10,14 +10,17 @@
   const opts=(items,selected='')=>items.map(v=>`<option value="${esc(v)}" ${String(v)===String(selected)?'selected':''}>${esc(v)}</option>`).join('');
   const field=(label,name,type='text',value='',extra='')=>`<label class="field"><span>${esc(label)}</span><input name="${esc(name)}" type="${type}" value="${esc(value)}" ${extra}></label>`;
   const select=(label,name,items,value='',extra='')=>`<label class="field"><span>${esc(label)}</span><select name="${esc(name)}" ${extra}>${opts(items,value)}</select></label>`;
-  const area=(label,name,value='')=>`<label class="field full"><span>${esc(label)}</span><textarea name="${esc(name)}" rows="3">${esc(value)}</textarea></label>`;
+  const area=(label,name,value='')=>`<label class="field full"><span>${esc(label)}</span><textarea name="${esc(name)}" rows="3" maxlength="3000">${esc(value)}</textarea></label>`;
   const money=n=>new Intl.NumberFormat('en-PK',{maximumFractionDigits:0}).format(Number(n)||0);
   const logo=`<img class="brand-symbol" src="./plotmark-symbol.svg" alt="PlotMark logo" width="48" height="48">`;
   let filter={type:'All properties',area:'',category:'',id:'',sort:'Recent'}, listings=[], settings={};
+  let listingPage=1;const listingPageSize=12;
   let adminUser=null, adminSection='Overview', adminRows=[], routeSeq=0, toastTimer, sponsored=null, deferredInstallPrompt=null, installPromptShown=false;
+  const publicCatalogueCacheKey='pm-public-catalogue-v1',publicSettingsCacheKey='pm-public-settings-v1';
+  let offlineCatalogue=false,catalogueCachedAt=null;
   let recoveryMode=location.hash.includes('type=recovery')||location.hash.includes('access_token=')||new URLSearchParams(location.search).get('type')==='recovery'||(new URLSearchParams(location.search).get('type')==='recovery'&&new URLSearchParams(location.search).has('token_hash'));
   const types=['Property for Sale','Property for Rent'];
-  let categories=['Plot','House','Shop','Office','Residential','Commercial'];
+  let categories=['Plot','House','Flat','Shop','Office','Residential','Commercial'];
   let cityAreas=["Janipura","Ali Chok","Hala Chok","hardaspura","Jatiya town","azeem bhatti chok","syed mohala","Gulshan-E-iqbal","kabeer town","Sawai Road","Tando Adam Chowk","Shah Latif Colony","Abro Mohala","Maldasi Road","Insaf City","Society","Madarsa Road","Rajput Colony","Mughal Para","Hala Road","Eidgah Road","Muhajir Colony","Somer faqir","Nawabshah Road","Mai Sohni"];
   const defaultPolicy={seller:1,buyer:0,landlord:0,tenant:0};
   const dbType=t=>({'Property for Sale':'Sale','Property for Rent':'Rent','Property Sale':'Sale','Property Rent':'Rent','Sale':'Sale','Rent':'Rent'}[String(t||'').trim()]||t);
@@ -27,19 +30,21 @@
   function header(admin=false){
     const home=window.PLOTMARK_ADMIN_PAGE?publicUrl:'/';
     return `<header class="header"><nav class="nav"><a class="brand" href="${home}">${logo}<span><strong>Plot<span style="color:#287e6c">Mark</span></strong><small>Shahdadpur property marketplace</small></span></a>
-      <div class="navlinks">${admin||window.PLOTMARK_ADMIN_PAGE?`<a href="${home}">Website</a>`:`<button type="button" class="primary nav-cta" data-nav="buy">Buy</button><button type="button" class="primary nav-cta" data-nav="sell">Sell</button><button type="button" class="primary nav-cta" data-nav="rent">Rent</button>`}</div>
-      ${admin?'<button id="signout">Sign out</button>':window.PLOTMARK_ADMIN_PAGE?'':'<div class="public-actions"><button class="primary" id="post">＋ Post property</button></div>'}</nav></header>`;
+      <div class="navlinks">${admin||window.PLOTMARK_ADMIN_PAGE?`<a href="${home}">Website</a>`:`<button type="button" class="primary nav-cta" data-nav="sell">Sell</button><button type="button" class="primary nav-cta" data-nav="rent">Rent</button>`}</div>
+      ${admin?'<button id="signout">Sign out</button>':window.PLOTMARK_ADMIN_PAGE?'':'<div class="public-actions"><button class="primary" id="post">Post Property</button></div>'}</nav></header>`;
   }
-  function footer(){return `<footer class="footer"><div class="container footer-inner"><div class="footer-top"><span>© PlotMark · Shahdadpur</span></div><div class="footer-links"><button type="button" id="share-app" class="share-footer">↗ Share PlotMark</button><a href="#about">About</a><a href="#contact">Contact</a><a href="#privacy">Privacy</a><a href="#terms">Terms</a></div></div></footer>`;}
+  function footer(){return `<footer class="footer"><div class="container footer-inner"><div class="footer-top"><span>© PlotMark · Shahdadpur</span></div><div class="footer-links"><button type="button" id="share-app" class="share-footer">↗ Share PlotMark App</button><a href="#about">About</a><a href="#contact">Contact</a><a href="#privacy">Privacy</a><a href="#terms">Terms</a></div></div></footer>`;}
   async function shareApp(){
-    const shareData={title:'PlotMark Properties',text:'Explore property for sale and rent in Shahdadpur on PlotMark.',url:publicUrl};
     try{
-      if(navigator.share){await navigator.share(shareData);return;}
-      if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(publicUrl);toast('PlotMark app link copied. Share it with your friends.');return;}
-      const input=document.createElement('textarea');input.value=publicUrl;input.setAttribute('readonly','');input.style.position='fixed';input.style.opacity='0';document.body.append(input);input.select();
+      if(navigator.share){await navigator.share({url:publicUrl});return;}
+      if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(publicUrl);toast('App URL copied.');return;}
+      const input=document.createElement('textarea');
+      input.value=publicUrl;input.setAttribute('readonly','');input.style.position='fixed';input.style.opacity='0';
+      document.body.append(input);input.select();
       const copied=document.execCommand('copy');input.remove();
-      if(copied)toast('PlotMark app link copied.');else prompt('Copy PlotMark app link:',publicUrl);
-    }catch(e){if(e?.name!=='AbortError')toast('Unable to open sharing. Copy this link: '+publicUrl);}
+      if(copied)toast('App URL copied.');
+      else prompt('',publicUrl);
+    }catch(e){if(e?.name!=='AbortError')toast('Unable to share app URL.');}
   }
   function bindHeader(){if($('post'))$('post').onclick=()=>postForm(types[0]);if($('share-app'))$('share-app').onclick=shareApp;document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{const action=b.dataset.nav;if(action==='sell')postForm(types[0]);else if(action==='rent')postForm(types[1]);else if(action==='buy')showBuyContact();});if($('signout'))$('signout').onclick=async()=>{await db.auth.signOut();adminUser=null;route();};}
   function showBuyContact(){
@@ -52,13 +57,23 @@
     content.innerHTML=`<div class="modalhead"><h2>${esc(title)}</h2><button id="close-modal" aria-label="Close">✕</button></div>${html}`;
     $('close-modal').onclick=()=>modal.close();if(!modal.open)modal.showModal();
   }
-  function savedIds(){try{return JSON.parse(localStorage.getItem('pm-saved')||'[]')}catch{return []}}
-  function toggleSave(id){const ids=savedIds();localStorage.setItem('pm-saved',JSON.stringify(ids.includes(id)?ids.filter(v=>v!==id):[...ids,id]));renderCards();}
   async function loadSettings(){
-    const {data}=await db.from('website_settings').select('setting_key,setting_value');
-    if(data){
-      settings=Object.fromEntries(data.map(r=>[r.setting_key,r.setting_value]));
-      if(Array.isArray(settings.city_areas))cityAreas=settings.city_areas;
+    const {data,error:settingsError}=await db.from('website_settings').select('setting_key,setting_value');
+    if(settingsError||!data){
+      if(!window.PLOTMARK_ADMIN_PAGE){
+        try{
+          const cached=JSON.parse(localStorage.getItem(publicSettingsCacheKey)||'null');
+          if(cached&&typeof cached==='object'){settings=cached;if(Array.isArray(settings.city_areas))cityAreas=settings.city_areas;return;}
+        }catch{}
+      }
+      if(settingsError)throw settingsError;
+      return;
+    }
+    settings=Object.fromEntries(data.map(r=>[r.setting_key,r.setting_value]));
+    if(Array.isArray(settings.city_areas))cityAreas=settings.city_areas;
+    if(!window.PLOTMARK_ADMIN_PAGE){
+      try{localStorage.setItem(publicSettingsCacheKey,JSON.stringify(settings));}
+      catch(cacheError){console.warn('Public settings cache was not updated:',cacheError);}
     }
   }
   function policy(){return {...defaultPolicy,seller_enabled:true,buyer_enabled:false,landlord_enabled:false,tenant_enabled:false,...(settings.commission_policy||{})};}
@@ -66,8 +81,7 @@
     const now=new Date().toISOString();
     const {data}=await db.from('advertisements').select('title,media_type,media_url,starts_at,ends_at')
       .eq('status','active').lte('starts_at',now).gte('ends_at',now).order('created_at',{ascending:false}).limit(1);
-    const cached=settings.homepage_ad;
-    sponsored=data?.[0]||(cached&&cached.starts_at<=now&&cached.ends_at>=now?cached:null);
+    sponsored=data?.[0]||null;
   }
   function adBlock(){
     if(!sponsored?.media_url)return '';
@@ -88,37 +102,91 @@
     const {data,error:e}=await db.from('properties').select('id,public_id,title,city,type,purpose,price,area,status,category,neighborhood,description,price_mode,price_label,area_unit,bedrooms,bathrooms,published_at,created_at').eq('approval_status','approved').eq('is_active',true).in('submission_type',['Sale','Rent']).order('created_at',{ascending:false});
     if(e)throw e;listings=data||[];
     if(listings.length){
-      const {data:images}=await db.from('property_images').select('property_id,image_url,is_cover,sort_order').in('property_id',listings.map(p=>p.id)).order('sort_order');
-      for(const p of listings){const imgs=(images||[]).filter(i=>i.property_id===p.id&&i.image_url);p.images=imgs.sort((a,b)=>Number(b.is_cover)-Number(a.is_cover)).map(i=>i.image_url);}
-      const {data:checks}=await db.from('public_property_verifications').select('property_id,verification_type').in('property_id',listings.map(p=>p.id));
-      for(const p of listings)p.verifications=(checks||[]).filter(v=>v.property_id===p.id&&true).map(v=>v.verification_type);
+      const ids=listings.map(p=>p.id);
+      const [imageResult,featureResult,verificationResult]=await Promise.all([
+        db.from('property_images').select('property_id,image_url,is_cover,sort_order').in('property_id',ids).order('sort_order'),
+        db.from('property_features').select('property_id,feature_name,feature_value').in('property_id',ids),
+        db.from('public_property_verifications').select('property_id,verification_type').in('property_id',ids)
+      ]);
+      if(imageResult.error)throw imageResult.error;
+      if(featureResult.error)throw featureResult.error;
+      if(verificationResult.error)throw verificationResult.error;
+      for(const p of listings){
+        const imgs=(imageResult.data||[]).filter(i=>i.property_id===p.id&&i.image_url);
+        p.images=imgs.sort((a,b)=>Number(b.is_cover)-Number(a.is_cover)).map(i=>i.image_url);
+        p.utilities=(featureResult.data||[]).filter(f=>f.property_id===p.id&&['Electricity','Gas','Water'].includes(f.feature_name)&&!['no','false','unavailable','not available'].includes(String(f.feature_value||'').trim().toLowerCase())).map(f=>f.feature_name);
+        p.verifications=(verificationResult.data||[]).filter(v=>v.property_id===p.id).map(v=>v.verification_type);
+      }
     }
+    offlineCatalogue=false;catalogueCachedAt=null;
+    try{
+      const snapshot={savedAt:new Date().toISOString(),listings:listings.slice(0,200)};
+      const serialized=JSON.stringify(snapshot);
+      if(serialized.length<=1500*1024)localStorage.setItem(publicCatalogueCacheKey,serialized);
+    }catch(cacheError){console.warn('Public catalogue cache was not updated:',cacheError);}
+  }
+  function restorePublicCatalogue(){
+    try{
+      const snapshot=JSON.parse(localStorage.getItem(publicCatalogueCacheKey)||'null');
+      if(!snapshot||!Array.isArray(snapshot.listings))return false;
+      listings=snapshot.listings;offlineCatalogue=true;catalogueCachedAt=snapshot.savedAt||null;return true;
+    }catch{return false;}
+  }
+  function offlineCatalogueNotice(){
+    const when=catalogueCachedAt?new Date(catalogueCachedAt).toLocaleString():'an earlier visit';
+    return '<div class="notice" role="status">You are offline. Showing up to 200 of the most recently saved public listings from '+esc(when)+'. Prices and availability may have changed; contact PlotMark to confirm.</div>';
+  }
+  function isResidential(p){return ['House','Flat','Residential'].includes(String(p?.category||p?.type||'').trim());}
+  function canShowBathrooms(p){return String(p?.category||p?.type||'').trim()!=='Plot';}
+  function utilityBadges(p){
+    const labels={Electricity:'⚡ Electricity',Gas:'🔥 Gas',Water:'💧 Water'};
+    return (p.utilities||[]).filter((v,i,a)=>a.indexOf(v)===i&&labels[v]).map(v=>'<span>'+labels[v]+'</span>').join('');
   }
   async function compressPropertyPhoto(file){
     const maxBytes=800*1024,maxDimension=1920;
-    let bitmap;
-    try{bitmap=await createImageBitmap(file);}catch{throw Error('This photo could not be opened. Please choose another image.');}
+    let image=null,cleanup=()=>{};
+    if(typeof createImageBitmap==='function'){
+      try{image=await createImageBitmap(file);cleanup=()=>image.close?.();}catch{}
+    }
+    if(!image){
+      const objectUrl=URL.createObjectURL(file);
+      try{
+        image=await new Promise((resolve,reject)=>{
+          const img=new Image();
+          img.onload=()=>resolve(img);
+          img.onerror=()=>reject(Error('This photo could not be opened. Please choose another image.'));
+          img.src=objectUrl;
+        });
+        cleanup=()=>URL.revokeObjectURL(objectUrl);
+      }catch(err){URL.revokeObjectURL(objectUrl);throw err;}
+    }
     try{
-      const scale=Math.min(1,maxDimension/Math.max(bitmap.width,bitmap.height));
-      const canvas=document.createElement('canvas');
-      canvas.width=Math.max(1,Math.round(bitmap.width*scale));
-      canvas.height=Math.max(1,Math.round(bitmap.height*scale));
-      const ctx=canvas.getContext('2d',{alpha:false});
-      if(!ctx)throw Error('Photo compression is not supported by this browser.');
-      ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
-      ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
-      const encode=(type,quality)=>new Promise(resolve=>canvas.toBlob(resolve,type,quality));
-      let blob=await encode('image/webp',0.86),mime='image/webp';
-      if(!blob||blob.type!=='image/webp'){blob=await encode('image/jpeg',0.86);mime='image/jpeg';}
-      if(!blob)throw Error('Photo compression failed. Please try another image.');
-      for(const quality of [0.80,0.74,0.68]){
-        if(blob.size<=maxBytes)break;
-        blob=await encode(mime,quality);
-        if(!blob)throw Error('Photo compression failed. Please try another image.');
+      let width=Math.max(1,Math.round(image.width*Math.min(1,maxDimension/Math.max(image.width,image.height))));
+      let height=Math.max(1,Math.round(image.height*Math.min(1,maxDimension/Math.max(image.width,image.height))));
+      let mime='image/webp';
+      const encode=(canvas,type,quality)=>new Promise(resolve=>canvas.toBlob(resolve,type,quality));
+      for(let attempt=0;attempt<6;attempt++){
+        const canvas=document.createElement('canvas');
+        canvas.width=width;canvas.height=height;
+        const ctx=canvas.getContext('2d',{alpha:false});
+        if(!ctx)throw Error('Photo compression is not supported by this browser.');
+        ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height);ctx.drawImage(image,0,0,width,height);
+        let blob=await encode(canvas,'image/webp',0.86);
+        if(!blob||blob.type!=='image/webp'){mime='image/jpeg';}
+        for(const quality of [0.86,0.78,0.70,0.62]){
+          blob=await encode(canvas,mime,quality);
+          if(!blob)throw Error('Photo compression failed. Please try another image.');
+          if(blob.size<=maxBytes){
+            const ext=mime==='image/webp'?'webp':'jpg';
+            return new File([blob],file.name.replace(/\.[^.]+$/,'')+'.'+ext,{type:mime,lastModified:Date.now()});
+          }
+        }
+        width=Math.max(1,Math.round(width*0.82));
+        height=Math.max(1,Math.round(height*0.82));
+        if(width===640&&height===640&&attempt>=4)break;
       }
-      const ext=mime==='image/webp'?'webp':'jpg';
-      return new File([blob],file.name.replace(/\.[^.]+$/,'')+'.'+ext,{type:mime,lastModified:Date.now()});
-    }finally{bitmap.close?.();}
+      throw Error('Photo could not be compressed below 800 KB. Please choose a smaller photo.');
+    }finally{cleanup();}
   }
   function price(p){return p.price_mode==='Contact for Price'?'Contact for Price':`Rs. ${money(p.price)}${p.price_mode==='Negotiable'?' · Negotiable':''}`;}
   function pricePerSqFt(p){
@@ -128,23 +196,36 @@
     return `Rs. ${new Intl.NumberFormat('en-PK',{maximumFractionDigits:2}).format(amount/size)} / sq ft`;
   }
   function renderHome(){
-    const saved=location.hash==='#saved';
-    const isHome=!location.hash||location.hash==='#home';
     const tabs=['All properties','For sale','For rent'];
-    const cp=policy();
-    app.innerHTML=header()+`<section class="hero"><div class="container"><h1>Apni Pasand Ki<br><em>Property Talaash Karein</em></h1><p>Shahdadpur mein ghar, plots aur kiraye ki properties dekhein. PlotMark ki team har listing ko review karne ke baad public ke liye publish karti hai.</p><div class="trust"><span>Admin ki jaanch ke baad listings</span><span>Aapki zaati rabta maloomat mehfooz</span><span>Property Sale par sirf Seller se ${cp.seller_enabled?Number(cp.seller)||0:0}% commission</span></div></div></section>
-      <div class="container"><section class="searchbox"><div class="searchtop"><div><div class="eyebrow">Property search</div><h2>Explore the market</h2></div>
-      <div class="tabs">${tabs.map(t=>`<button data-tab="${t}" class="${filter.type===t?'active':''}">${t}</button>`).join('')}</div></div>
-      <form id="search" class="searchfields">${select('Area in Shahdadpur','area',['All areas',...Array.from(new Set([...cityAreas,...listings.map(p=>p.neighborhood).filter(Boolean)]))],filter.area||'All areas')}
-      ${select('Property type','category',['All types',...categoriesFor()],filter.category||'All types')}
-      ${field('Property ID','id','text',filter.id,'placeholder="e.g. PM-000001"')}<button class="primary">⌕ Search</button></form></section>
+    app.innerHTML=header()+`<section class="hero"><div class="container hero-content">
+      <h1>Find your next<br>property.</h1>
+      <p>Explore homes, plots and rentals in Shahdadpur with listings reviewed by the PlotMark team.</p>
+      <div class="trust"><span>✓ Admin-reviewed listings</span><span>♙ Private contact details</span></div>
+    </div></section>
+    <div class="container public-home-content">${offlineCatalogue?offlineCatalogueNotice():''}
+      <section class="searchbox">
+        <div class="searchtop"><div><div class="eyebrow">Property search</div><h2>Explore the market</h2></div>
+          <div class="tabs">${tabs.map(t=>`<button type="button" data-tab="${t}" class="${filter.type===t?'active':''}">${t}</button>`).join('')}</div>
+        </div>
+        <form id="search" class="searchfields">
+          ${select('Area in Shahdadpur','area',['All areas',...Array.from(new Set([...cityAreas,...listings.map(p=>p.neighborhood).filter(Boolean)]))],filter.area||'All areas')}
+          ${select('Property type','category',['All types',...categoriesFor()],filter.category||'All types')}
+          ${field('Property ID','id','text',filter.id,'placeholder="e.g. PM-000001"')}
+          <button class="primary search-submit">⌕ &nbsp; Search</button>
+        </form>
+      </section>
       ${adBlock()}
-      <section class="collection"><div class="sectionhead"><div><div class="eyebrow">Property collection</div><h2 class="section-title">${saved?'Saved properties':'Explore properties'}</h2><p class="subtle" id="result-count"></p></div>
-      ${select('Sort by','sort',['Recent','Price low to high','Price high to low'],filter.sort)}</div><div id="results"></div></section></div>`+footer();
+      <section class="collection"><div class="sectionhead"><div><div class="eyebrow">Property collection</div><h2 class="section-title">Explore properties</h2><p class="subtle" id="result-count"></p></div>
+        ${select('Sort by','sort',['Recent','Price low to high','Price high to low'],filter.sort)}
+      </div><div id="results"></div></section>
+    </div>`+footer();
     bindHeader();
-    document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{filter.type=b.dataset.tab;filter.category='';if(saved)location.hash='home';else renderHome();});
-    $('search').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);filter.area=f.get('area')==='All areas'?'':f.get('area');filter.category=f.get('category')==='All types'?'':f.get('category');filter.id=f.get('id').trim();renderCards();};
-    document.querySelector('[name=sort]').onchange=e=>{filter.sort=e.target.value;renderCards();};
+    document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{filter.type=b.dataset.tab;filter.category='';listingPage=1;renderHome();});
+    $('search').onsubmit=e=>{
+      e.preventDefault();const f=new FormData(e.target);
+      filter.area=f.get('area')==='All areas'?'':f.get('area');filter.category=f.get('category')==='All types'?'':f.get('category');filter.id=f.get('id').trim();listingPage=1;renderCards();
+    };
+    document.querySelector('[name=sort]').onchange=e=>{filter.sort=e.target.value;listingPage=1;renderCards();};
     renderCards();
   }
   function categoriesFor(){return categories.filter(c=>!(filter.type==='For rent'&&c==='Plot'));}
@@ -155,13 +236,25 @@
       return (filter.type==='All properties'||dbType(({ 'For sale':types[0],'For rent':types[1]})[filter.type])===dbType(t))
         &&(!filter.area||p.neighborhood===filter.area)&&(!filter.category||p.category===filter.category)
         &&(!filter.id||String(p.public_id||'').toLowerCase().includes(filter.id.toLowerCase()))
-        &&(location.hash!=='#saved'||savedIds().includes(p.id));
+
     });
-    if(filter.sort!=='Recent')list.sort((a,b)=>(filter.sort==='Price low to high'?1:-1)*((a.price_mode==='Contact for Price'?Infinity:Number(a.price))-(b.price_mode==='Contact for Price'?Infinity:Number(b.price))));
+    if(filter.sort!=='Recent')list.sort((a,b)=>{
+      const aContact=a.price_mode==='Contact for Price',bContact=b.price_mode==='Contact for Price';
+      if(aContact!==bContact)return aContact?1:-1;
+      if(aContact&&bContact)return 0;
+      const delta=(Number(a.price)||0)-(Number(b.price)||0);
+      return filter.sort==='Price low to high'?delta:-delta;
+    });
     $('result-count').textContent=list.length+' properties found';
-    if(!list.length){target.innerHTML=`<div class="empty"><div class="emptyicon">⌂</div><h3>${location.hash==='#saved'?'No saved properties':'No properties found'}</h3><p class="subtle">Try another search or submit a property for review.</p><button id="empty-post">Post property</button></div>`;$('empty-post').onclick=postForm;return;}
-    target.innerHTML='<div class="cards">'+list.map(p=>'<article class="property"><a class="property-photo" href="#property/'+encodeURIComponent(p.id)+'">'+(p.images?.[0]?'<img src="'+esc(p.images[0])+'" alt="'+esc(p.title)+'">':'<div class="placeholder">⌂</div>')+'<span class="photo-count">'+(p.images||[]).length+' photo'+((p.images||[]).length===1?'':'s')+'</span></a><div class="cardbody"><div class="card-tags"><span class="pill">'+esc(displayType(p.submission_type||p.purpose))+'</span><div class="verification-badges">'+verificationBadges(p)+'</div></div><h3>'+esc(p.title)+'</h3><p class="subtle card-location">⌖ '+esc([p.neighborhood,p.city].filter(Boolean).join(', '))+' · '+esc(p.area)+' '+esc(p.area_unit)+'</p><div class="property-features">'+(p.area?'<span>📐 '+esc(p.area)+' '+esc(p.area_unit||'')+'</span>':'')+(Number(p.bedrooms)>0?'<span>🛏️ '+esc(p.bedrooms)+' Beds</span>':'')+(Number(p.bathrooms)>0?'<span>🚿 '+esc(p.bathrooms)+' Baths</span>':'')+'</div><div class="card-price-row"><div class="price">'+esc(price(p))+'</div><button class="card-save" data-save="'+esc(p.id)+'">'+(savedIds().includes(p.id)?'♥':'♡')+'</button></div>'+(pricePerSqFt(p)?'<p class="per-sqft">'+esc(pricePerSqFt(p))+'</p>':'')+'<a class="card-details-link" href="#property/'+encodeURIComponent(p.id)+'">View property details <span>→</span></a></div></article>').join('')+'</div>';
-    target.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>toggleSave(b.dataset.save));
+    if(!list.length){listingPage=1;target.innerHTML=`<div class="empty"><div class="emptyicon">⌂</div><h3>No properties found</h3><p class="subtle">Try another search or submit a property for review.</p><button id="empty-post">Post property</button></div>`;$('empty-post').onclick=()=>postForm(filter.type==='For rent'?types[1]:types[0]);return;}
+    const totalPages=Math.max(1,Math.ceil(list.length/listingPageSize));
+    listingPage=Math.min(listingPage,totalPages);
+    const pageItems=list.slice((listingPage-1)*listingPageSize,listingPage*listingPageSize);
+    target.innerHTML='<div class="cards">'+pageItems.map(p=>'<article class="property"><a class="property-photo" href="#property/'+encodeURIComponent(p.id)+'">'+(p.images?.[0]?'<img src="'+esc(p.images[0])+'" alt="'+esc(p.title)+'" loading="lazy" decoding="async">':'<div class="placeholder">⌂</div>')+'<span class="photo-count">'+(p.images||[]).length+' photo'+((p.images||[]).length===1?'':'s')+'</span></a><div class="cardbody"><div class="card-tags"><div class="card-type-tags"><span class="pill">'+esc(displayType(p.submission_type||p.purpose))+'</span><span class="pill category-pill">'+esc(p.category||p.type||'Property')+'</span></div><div class="verification-badges">'+verificationBadges(p)+'</div></div><h3>'+esc(p.title)+'</h3><p class="subtle card-location">⌖ '+esc([p.neighborhood,p.city].filter(Boolean).join(', '))+'</p><div class="property-features">'+(p.area?'<span>📐 '+esc(p.area)+' '+esc(p.area_unit||'')+'</span>':'')+(isResidential(p)&&Number(p.bedrooms)>0?'<span>🛏️ '+esc(p.bedrooms)+' Beds</span>':'')+(canShowBathrooms(p)&&Number(p.bathrooms)>0?'<span>🚿 '+esc(p.bathrooms)+' Baths</span>':'')+utilityBadges(p)+'</div><div class="card-price-row"><div class="price">'+esc(price(p))+'</div></div>'+(pricePerSqFt(p)?'<p class="per-sqft">'+esc(pricePerSqFt(p))+'</p>':'')+'<a class="card-details-link" href="#property/'+encodeURIComponent(p.id)+'">View property details <span>→</span></a></div></article>').join('')+'</div>'+(totalPages>1?'<div class="listing-pagination"><span>Showing '+((listingPage-1)*listingPageSize+1)+'–'+Math.min(listingPage*listingPageSize,list.length)+' of '+list.length+' properties · Page '+listingPage+' of '+totalPages+'</span><div><button type="button" class="secondary" data-list-page="prev" '+(listingPage===1?'disabled':'')+'>Previous</button><button type="button" class="secondary" data-list-page="next" '+(listingPage===totalPages?'disabled':'')+'>Next</button></div></div>':'');
+    target.querySelectorAll('[data-list-page]').forEach(button=>button.onclick=()=>{listingPage=button.dataset.listPage==='prev'?Math.max(1,listingPage-1):Math.min(totalPages,listingPage+1);renderCards();});
+    target.querySelectorAll('.property-photo img').forEach(img=>img.addEventListener('error',()=>{
+      const placeholder=document.createElement('div');placeholder.className='placeholder';placeholder.textContent='⌂';img.replaceWith(placeholder);
+    },{once:true}));
   }
   function verificationBadges(p){
     const labels={phone:'Contact Verified',documents:'Documents Verified',physical_visit:'Physical Visit'};
@@ -177,14 +270,12 @@
     const p=listings.find(p=>p.id===id);
     if(!p){app.innerHTML=header()+'<div class="container collection"><a href="#home">← Back to properties</a><div class="empty"><h3>Property unavailable</h3><p class="subtle">This listing may no longer be active.</p></div></div>'+footer();bindHeader();return;}
     const images=(p.images||[]).filter(Boolean);
-    const facts=[['Property type',p.category||p.type||'—'],['Purpose',displayType(p.submission_type||p.purpose)],['Area',p.area?(p.area+' '+(p.area_unit||'')):'—'],['Location',[p.neighborhood,p.city].filter(Boolean).join(', ')||'—']];
-    if(Number(p.bedrooms)>0)facts.push(['Bedrooms',p.bedrooms]);
-    if(Number(p.bathrooms)>0)facts.push(['Bathrooms',p.bathrooms]);
-    const featureChips='<div class="property-features detail-feature-chips">'+(p.area?'<span>📐 '+esc(p.area)+' '+esc(p.area_unit||'')+'</span>':'')+(Number(p.bedrooms)>0?'<span>🛏️ '+esc(p.bedrooms)+' Beds</span>':'')+(Number(p.bathrooms)>0?'<span>🚿 '+esc(p.bathrooms)+' Baths</span>':'')+'</div>';
+    const facts=[['Property type',p.category||p.type||'—'],['Purpose',displayType(p.submission_type||p.purpose)],['Location',[p.neighborhood,p.city].filter(Boolean).join(', ')||'—']];
+    const featureChips='<div class="property-features detail-feature-chips">'+(p.area?'<span>📐 '+esc(p.area)+' '+esc(p.area_unit||'')+'</span>':'')+(isResidential(p)&&Number(p.bedrooms)>0?'<span>🛏️ '+esc(p.bedrooms)+' Beds</span>':'')+(canShowBathrooms(p)&&Number(p.bathrooms)>0?'<span>🚿 '+esc(p.bathrooms)+' Baths</span>':'')+utilityBadges(p)+'</div>';
     const gallery=images.length?'<div class="detail-gallery" data-gallery><div class="gallery-viewport"><div class="gallery-track">'+images.map((u,i)=>'<div class="gallery-slide"><img src="'+esc(u)+'" alt="'+esc(p.title)+' — photo '+(i+1)+'" draggable="false"></div>').join('')+'</div></div>'+(images.length>1?'<button class="gallery-arrow gallery-prev" type="button" data-gallery-prev aria-label="Previous photo">‹</button><button class="gallery-arrow gallery-next" type="button" data-gallery-next aria-label="Next photo">›</button><div class="gallery-dots">'+images.map((u,i)=>'<button type="button" class="gallery-dot '+(i===0?'active':'')+'" data-gallery-dot="'+i+'" aria-label="Show photo '+(i+1)+'" aria-current="'+(i===0?'true':'false')+'"></button>').join('')+'</div>':'')+'<span class="gallery-count"><span data-gallery-current>1</span> / '+images.length+'</span></div>':'<div class="detail-gallery detail-no-photo"><div class="placeholder">⌂</div><span>No photos available</span></div>';
-    app.innerHTML=header()+'<main class="container detail-page"><nav class="detail-breadcrumb"><a href="#home">← Back to properties</a><span>Property ID: <strong>'+esc(p.public_id||'—')+'</strong></span></nav>'+gallery+
+    app.innerHTML=header()+'<main class="container detail-page">'+(offlineCatalogue?offlineCatalogueNotice():'')+'<nav class="detail-breadcrumb"><a href="#home">← Back to properties</a><span>Property ID: <strong>'+esc(p.public_id||'—')+'</strong></span></nav>'+gallery+adBlock()+
       '<section class="detail-heading"><div class="detail-tags"><span class="pill">'+esc(displayType(p.submission_type||p.purpose))+'</span></div><div class="verification-badges detail-verification-badges">'+verificationBadges(p)+'</div><h1>'+esc(p.title)+'</h1><p class="detail-location">⌖ '+esc([p.neighborhood,p.city].filter(Boolean).join(', ')||'Shahdadpur')+'</p></section>'+
-      '<div class="detail-layout"><div class="detail-main"><section class="detail-price-panel"><div><span class="eyebrow">'+(p.submission_type==='Rent'?'Monthly rent':'Asking price')+'</span><div class="detail-price">'+esc(price(p))+'</div>'+(pricePerSqFt(p)?'<p class="per-sqft">'+esc(pricePerSqFt(p))+'</p>':'')+'</div><button type="button" class="detail-save" id="detail-save">'+(savedIds().includes(p.id)?'♥ Saved':'♡ Save property')+'</button></section>'+
+      '<div class="detail-layout"><div class="detail-main"><section class="detail-price-panel"><div><span class="eyebrow">'+(p.submission_type==='Rent'?'Monthly rent':'Asking price')+'</span><div class="detail-price">'+esc(price(p))+'</div>'+(pricePerSqFt(p)?'<p class="per-sqft">'+esc(pricePerSqFt(p))+'</p>':'')+'</div></section>'+
       '<section class="detail-section"><div class="eyebrow">At a glance</div><h2>Property overview</h2>'+featureChips+'<div class="detail-facts">'+facts.map(([label,value])=>'<div class="detail-fact"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong></div>').join('')+'</div></section>'+
       '<section class="detail-section"><div class="eyebrow">About this property</div><h2>Property description</h2><p class="detail-description">'+esc(p.description||'Contact PlotMark for more information about this property.')+'</p></section>'+
       '<section class="detail-section detail-id-row"><div><span class="eyebrow">Reference</span><strong>'+esc(p.public_id||'—')+'</strong></div><button type="button" id="copy-property-id">Copy Property ID</button></section></div>'+
@@ -194,7 +285,6 @@
       '<p class="detail-privacy">Your personal contact details remain private.</p></aside></div></main>'+footer();
     bindHeader();
     $('wa').onclick=()=>whatsapp(p);
-    $('detail-save').onclick=()=>{toggleSave(id);$('detail-save').textContent=savedIds().includes(id)?'♥ Saved':'♡ Save property';};
     $('copy-property-id').onclick=async()=>{try{await navigator.clipboard.writeText(p.public_id||'');toast('Property ID copied');}catch{toast('Copy is not available in this browser.');}};
     if(images.length){
       const galleryEl=app.querySelector('[data-gallery]');
@@ -220,49 +310,103 @@
   }
   async function postForm(submissionType=types[0]){
     await loadSettings().catch(()=>{});
-    const sellerCommissionRate=policy().seller_enabled?Number(policy().seller)||0:0;
+    const sellerPolicy=policy(),sellerCommissionRate=sellerPolicy.seller_enabled?Number(sellerPolicy.seller)||0:0,sellerCommissionRequired=!!sellerPolicy.seller_enabled&&sellerCommissionRate>0;
     openModal(submissionType===types[1]?'Submit Property for Rent':submissionType===types[0]?'Submit Property for Sale':'Post a property',`<p class="subtle">Aapki bheji gayi property ki tafseelat pehle PlotMark ki team jaanchay gi. Manzoori ke baad hi yeh property public listing mein shamil ki jayegi.</p>
       <form id="post-form"><div class="formgrid" style="margin-top:14px">
       ${select('Submission type','submission_type',types,submissionType)}
       ${select('Category','category',categories,'Plot')}
-      ${field('Property title','title','text','','required maxlength="120"')}
+      ${field('Property title','title','text','','required minlength="5" maxlength="120"')}
       ${field('Area / neighborhood','neighborhood','text','','required maxlength="100" list="city-areas"')}
       <datalist id="city-areas">${opts(cityAreas)}</datalist>
       ${field('Private address','address','text','','maxlength="250"')}
       ${field('Size','area','number','','required min="0.01" step="any"')}
       ${select('Unit','area_unit',['sq ft','sq yd','marla','kanal','acre'])}
       ${select('Price display','price_mode',['Exact','Negotiable','Contact for Price'])}
-      ${field('Asking price (PKR)','asking_price','number','','min="0" step="any"')}
+      ${field('Asking price (PKR)','asking_price','number','','min="1" step="any"')}
+      <div class="full" id="bedroom-field">
       ${field('Bedrooms','bedrooms','number','','min="0"')}
+      </div>
+      <div class="full" id="bathroom-field">
       ${field('Bathrooms','bathrooms','number','','min="0"')}
+      </div>
       <div class="full"><span class="eyebrow">Utilities</span><div class="row">${['Electricity','Gas','Water'].map(v=>`<label><input type="checkbox" name="utilities" value="${v}"> ${v}</label>`).join('')}</div></div>
       <div class="full" id="seller-agreement-wrap" hidden><label class="row" style="align-items:flex-start;gap:10px"><input type="checkbox" name="seller_commission_agreed" value="yes" style="margin-top:4px"><span><strong>Seller Commission Agreement</strong><br>Main tasdeeq karta/karti hoon ke agar meri property PlotMark ke zariye sell hoti hai, to main PlotMark ko property ki final sale price ka <strong>${sellerCommissionRate}% commission</strong> ada karne par razamand hoon.</span></label></div>
       ${area('Description','description')}
-      ${field('Owner / landlord contact name','owner_name','text','','required')}
-      ${field('Private phone','owner_phone','tel','','required')}
+      ${field('Owner / landlord contact name','owner_name','text','','required minlength="2" maxlength="120"')}
+      ${field('Private phone','owner_phone','tel','','required minlength="7" maxlength="20" pattern="[0-9+() -]{7,20}"')}
       ${select('Submitter role','submitter_role',['owner','agent','landlord'])}
       <label class="field"><span>Photos (up to 3 · max 10 MB each · auto-compressed)</span><input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
       </div><p id="post-error" hidden class="notice error"></p><div class="formactions"><button class="primary">Submit for review</button></div></form>`);
     const form=$('post-form');
-    const refresh=()=>{const f=form.elements;const t=f.submission_type.value;f.category.innerHTML=opts(t===types[1]?categories.filter(c=>c!=='Plot'):categories,f.category.value);f.asking_price.required=f.price_mode.value!=='Contact for Price';const sale=t===types[0];$('seller-agreement-wrap').hidden=!sale;f.seller_commission_agreed.required=sale;if(!sale)f.seller_commission_agreed.checked=false;};
-    form.elements.submission_type.onchange=refresh;form.elements.price_mode.onchange=refresh;refresh();
+    const refresh=()=>{const f=form.elements;const t=f.submission_type.value;f.category.innerHTML=opts(t===types[1]?categories.filter(c=>c!=='Plot'):categories,f.category.value);f.asking_price.required=f.price_mode.value!=='Contact for Price';const sale=t===types[0],requireSellerAgreement=sale&&sellerCommissionRequired;$('seller-agreement-wrap').hidden=!requireSellerAgreement;f.seller_commission_agreed.required=requireSellerAgreement;if(!requireSellerAgreement)f.seller_commission_agreed.checked=false;const residential=['House','Flat','Residential'].includes(f.category.value),bathroomAllowed=f.category.value!=='Plot';$('bedroom-field').hidden=!residential;$('bathroom-field').hidden=!bathroomAllowed;if(!residential)f.bedrooms.value='';if(!bathroomAllowed)f.bathrooms.value='';};
+    form.elements.submission_type.onchange=refresh;form.elements.price_mode.onchange=refresh;form.elements.category.onchange=refresh;refresh();
     form.onsubmit=async e=>{
       e.preventDefault();const btn=form.querySelector('button');btn.disabled=true;const f=new FormData(form);
       const files=[...form.elements.photos.files];const id=crypto.randomUUID();const paths=[];
       try{
+        if(!form.reportValidity())throw Error('Please complete all required fields correctly.');
         const isSale=f.get('submission_type')===types[0];
-        if(isSale&&!f.get('seller_commission_agreed'))throw Error('Property Sale submit karne ke liye Seller Commission Agreement par razamandi dena zaroori hai.');
+        const category=String(f.get('category')||'').trim();
+        const title=String(f.get('title')||'').trim();
+        const neighborhood=String(f.get('neighborhood')||'').trim();
+        const ownerName=String(f.get('owner_name')||'').trim();
+        const description=String(f.get('description')||'');
+        const areaValue=Number(f.get('area'));
+        const priceMode=String(f.get('price_mode')||'');
+        const askingPrice=f.get('asking_price')?Number(f.get('asking_price')):null;
+        const bedrooms=f.get('bedrooms')?Number(f.get('bedrooms')):null;
+        const bathrooms=f.get('bathrooms')?Number(f.get('bathrooms')):null;
+        const ownerPhone=String(f.get('owner_phone')||'').trim();
+        const phoneDigits=ownerPhone.replace(/\D/g,'');
+        if(!['Sale','Rent'].includes(dbType(f.get('submission_type'))))throw Error('Please select Property for Sale or Property for Rent.');
+        if(!categories.includes(category)||(category==='Plot'&&!isSale))throw Error('Selected property category is not supported for this listing type.');
+        if(title.length<5||title.length>120)throw Error('Property title must be between 5 and 120 characters.');
+        if(!neighborhood||neighborhood.length>100)throw Error('Please enter a valid area / neighborhood (maximum 100 characters).');
+        if(!(Number.isFinite(areaValue)&&areaValue>0))throw Error('Property size must be greater than zero.');
+        if(!['sq ft','sq yd','marla','kanal','acre'].includes(f.get('area_unit')))throw Error('Please select a valid area unit.');
+        if(!['Exact','Negotiable','Contact for Price'].includes(priceMode))throw Error('Please select a valid price display option.');
+        if(priceMode==='Contact for Price'?askingPrice!==null:!(Number.isFinite(askingPrice)&&askingPrice>0))throw Error('Enter a valid price, or select Contact for Price.');
+        if(description.length>3000)throw Error('Description cannot exceed 3,000 characters.');
+        if(ownerName.length<2||ownerName.length>120)throw Error('Owner / landlord name must be between 2 and 120 characters.');
+        if(phoneDigits.length<7||phoneDigits.length>15)throw Error('Owner / landlord ka valid phone number enter karein.');
+        if(bedrooms!==null&&(!Number.isInteger(bedrooms)||bedrooms<0||!['House','Flat','Residential'].includes(category)))throw Error('Bedrooms are only allowed for House, Flat or Residential properties.');
+        if(bathrooms!==null&&(!Number.isInteger(bathrooms)||bathrooms<0||category==='Plot'))throw Error('Bathrooms are not allowed for Plot properties.');
+        const utilities=f.getAll('utilities');
+        if(utilities.some(v=>!['Electricity','Gas','Water'].includes(v)))throw Error('Please select valid utility options.');
+        if(isSale&&sellerCommissionRequired&&!f.get('seller_commission_agreed'))throw Error('Property Sale submit karne ke liye Seller Commission Agreement par razamandi dena zaroori hai.');
         if(files.length>3)throw Error('Please select at most 3 photos.');
+        if(files.some(file=>!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10*1024*1024))throw Error('Choose JPEG, PNG or WebP photos up to 10 MB each.');
         for(const file of files){
-          if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10*1024*1024)throw Error('Choose JPEG, PNG or WebP photos up to 10 MB each.');
           const compressed=await compressPropertyPhoto(file);
           const path='pending/'+id+'/'+crypto.randomUUID()+'.'+(compressed.type==='image/webp'?'webp':'jpg');
-          const {error}=await db.storage.from(cfg.pendingBucket).upload(path,compressed,{contentType:compressed.type});if(error)throw error;paths.push(path);
+          const {error}=await db.storage.from(cfg.pendingBucket).upload(path,compressed,{contentType:compressed.type});
+          if(error)throw error;
+          paths.push(path);
         }
-        const row={submission_id:id,submission_code:'SUB-'+id.slice(0,8).toUpperCase(),submission_type:dbType(f.get('submission_type')),seller_commission_agreed:isSale,seller_commission_rate:isSale?sellerCommissionRate:0,seller_commission_agreed_at:isSale?new Date().toISOString():null,category:f.get('category'),title:f.get('title').trim(),city:'Shahdadpur',neighborhood:f.get('neighborhood').trim(),address:f.get('address'),area_value:Number(f.get('area')),area_unit:f.get('area_unit'),asking_price:f.get('asking_price')?Number(f.get('asking_price')):null,price_mode:f.get('price_mode'),description:f.get('description'),bedrooms:f.get('bedrooms')?Number(f.get('bedrooms')):null,bathrooms:f.get('bathrooms')?Number(f.get('bathrooms')):null,owner_name:f.get('owner_name'),owner_phone:f.get('owner_phone'),submitter_role:f.get('submitter_role'),utilities:f.getAll('utilities'),photo_paths:paths,status:'pending'};
-        const {error}=await db.from('submissions').insert(row);if(error)throw error;
+        const row={
+          submission_id:id,submission_code:'SUB-'+id.slice(0,8).toUpperCase(),
+          submission_type:dbType(f.get('submission_type')),
+          seller_commission_agreed:isSale&&sellerCommissionRequired,
+          seller_commission_rate:isSale&&sellerCommissionRequired?sellerCommissionRate:0,
+          seller_commission_agreed_at:isSale&&sellerCommissionRequired?new Date().toISOString():null,
+          category,title,city:'Shahdadpur',neighborhood,address:f.get('address'),
+          area_value:areaValue,area_unit:f.get('area_unit'),asking_price:askingPrice,
+          price_mode:priceMode,description,bedrooms,bathrooms,owner_name:ownerName,
+          owner_phone:ownerPhone,submitter_role:f.get('submitter_role'),utilities,
+          photo_paths:paths,status:'pending'
+        };
+        const {error}=await db.from('submissions').insert(row);
+        if(error)throw error;
         modal.close();toast('Submission received · '+row.submission_code);
-      }catch(e){$('post-error').hidden=false;$('post-error').textContent=error(e);}finally{btn.disabled=false;}
+      }catch(e){
+        if(paths.length){
+          try{const cleanup=await db.storage.from(cfg.pendingBucket).remove(paths);if(cleanup.error)console.warn('Failed-upload cleanup:',cleanup.error);}
+          catch(cleanupError){console.warn('Failed-upload cleanup:',cleanupError);}
+        }
+        const errorElement=$('post-error');
+        if(errorElement){errorElement.hidden=false;errorElement.textContent=error(e);}
+        else toast('Property submit nahi ho saki: '+error(e));
+      }finally{btn.disabled=false;}
     };
   }
   const sections={
@@ -283,6 +427,80 @@
   async function log(action,entity,id){
     if(adminUser)await db.from('activity_logs').insert({actor_user_id:adminUser.id,action,entity_type:entity,entity_id:String(id||'')});
   }
+  function businessSettings(){
+    const cp=policy(),main=$('admin-main');
+    main.innerHTML=`<div class="eyebrow">Marketplace configuration</div><h2>Business settings</h2>
+      <p class="subtle">Set each commission independently. Switch it off to charge nobody in that payer category.</p>
+      <form id="business-form"><div class="formgrid" style="margin-top:15px">
+      ${select('Seller commission','seller_enabled',['On','Off'],cp.seller_enabled?'On':'Off')}
+      ${field('Seller rate (%)','seller','number',cp.seller,'required min="0" max="100" step="0.01"')}
+      ${select('Buyer commission','buyer_enabled',['On','Off'],cp.buyer_enabled?'On':'Off')}
+      ${field('Buyer rate (%)','buyer','number',cp.buyer,'required min="0" max="100" step="0.01"')}
+      ${select('Landlord commission','landlord_enabled',['On','Off'],cp.landlord_enabled?'On':'Off')}
+      ${field('Landlord rate (%)','landlord','number',cp.landlord,'required min="0" max="100" step="0.01"')}
+      ${select('Tenant commission','tenant_enabled',['On','Off'],cp.tenant_enabled?'On':'Off')}
+      ${field('Tenant rate (%)','tenant','number',cp.tenant,'required min="0" max="100" step="0.01"')}
+      ${area('Shahdadpur areas — one per line','areas',cityAreas.join('\n'))}</div>
+      <p id="business-error" class="notice error" hidden></p><div class="formactions"><button class="primary">Save settings</button></div></form>`;
+    $('business-form').onsubmit=async e=>{
+      e.preventDefault();const form=e.target,button=form.querySelector('button'),f=new FormData(form);button.disabled=true;
+      try{
+        const next=Object.fromEntries(['seller','buyer','landlord','tenant'].map(k=>[k,Number(f.get(k))]));
+        const enabled=Object.fromEntries(['seller','buyer','landlord','tenant'].map(k=>[k+'_enabled',f.get(k+'_enabled')==='On']));
+        const lines=k=>[...new Set(String(f.get(k)).split(/\r?\n/).map(v=>v.trim()).filter(Boolean))];
+        const areas=lines('areas');if(!areas.length)throw Error('Add at least one area.');
+        for(const [transaction,payer,key] of [['Sale','Seller','seller'],['Sale','Buyer','buyer'],['Rent','Landlord','landlord'],['Rent','Tenant','tenant']]){
+          const result=await db.from('commission_settings').update({commission_type:'percentage',commission_value:next[key],is_enabled:enabled[key+'_enabled']})
+            .eq('transaction_type',transaction).eq('payer_role',payer).select('commission_id').single();
+          if(result.error)throw result.error;
+        }
+        const result=await db.from('website_settings').upsert(
+          {setting_key:'city_areas',setting_value:areas},{onConflict:'setting_key'}).select('setting_key');
+        if(result.error||result.data?.length!==1)throw result.error||Error('Areas could not be saved.');
+        const publicPolicy={...next,...enabled};
+        const publicPolicySave=await db.from('website_settings').upsert({setting_key:'commission_policy',setting_value:publicPolicy},{onConflict:'setting_key'});if(publicPolicySave.error)throw publicPolicySave.error;
+        settings.commission_policy=publicPolicy;settings.city_areas=cityAreas=areas;
+        await log('update','business_settings','commission_policy');toast('Business settings saved');
+      }catch(err){$('business-error').hidden=false;$('business-error').textContent=error(err);}
+      finally{button.disabled=false;}
+    };
+  }
+
+  function websiteContactSettings(){
+    const main=$('admin-main');
+    main.innerHTML=`<div class="eyebrow">Public website controls</div><h2>Website & Contact</h2>
+      <p class="subtle">Changes are applied to the public website after saving.</p>
+      <form id="contact-settings-form"><div class="formgrid">
+        ${field('WhatsApp number (international format, digits only)','whatsapp_number','tel',settings.whatsapp_number||'','placeholder="923001234567"')}
+        ${field('Business contact phone','contact_phone','tel',settings.contact_phone||'','placeholder="+92 300 1234567"')}
+        ${field('Business email','contact_email','email',settings.contact_email||'','placeholder="info@example.com"')}
+        ${select('Show app install popup','install_prompt_enabled',['On','Off'],settings.install_prompt_enabled===false?'Off':'On')}
+      </div><p class="subtle">WhatsApp number should include country code 92 and no + sign or spaces. Install prompt availability depends on browser support; iPhone users will see manual Add to Home Screen instructions.</p>
+      <p id="contact-settings-error" class="notice error" hidden></p><div class="formactions"><button class="primary">Save website settings</button></div></form>`;
+    $('contact-settings-form').onsubmit=async e=>{
+      e.preventDefault();const f=new FormData(e.target),button=e.target.querySelector('button');button.disabled=true;
+      try{
+        const wa=String(f.get('whatsapp_number')||'').replace(/\\D/g,'');
+        const phone=String(f.get('contact_phone')||'').trim();
+        const email=String(f.get('contact_email')||'').trim();
+        if(wa&&!/^92[0-9]{10}$/.test(wa))throw Error('WhatsApp number must be Pakistan format 92 followed by 10 digits.');
+        if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error('Enter a valid business email.');
+        const install=f.get('install_prompt_enabled')==='On';
+        const rows=[
+          {setting_key:'whatsapp_number',setting_value:wa},
+          {setting_key:'contact_phone',setting_value:phone},
+          {setting_key:'contact_email',setting_value:email},
+          {setting_key:'install_prompt_enabled',setting_value:install}
+        ];
+        const result=await db.from('website_settings').upsert(rows,{onConflict:'setting_key'}).select('setting_key');
+        if(result.error||result.data?.length!==4)throw result.error||Error('Website settings could not be saved.');
+        settings.whatsapp_number=wa;settings.contact_phone=phone;settings.contact_email=email;settings.install_prompt_enabled=install;
+        await log('update','website_settings','contact_and_install');toast('Website contact settings saved.');
+      }catch(err){$('contact-settings-error').hidden=false;$('contact-settings-error').textContent=error(err);}
+      finally{button.disabled=false;}
+    };
+  }
+
   async function adminRoute(){
     if(recoveryMode)return;
     await loadSettings().catch(()=>{});
@@ -338,175 +556,256 @@
   }
   async function adminPage(){
     if(window.PLOTMARK_ADMIN_PAGE)history.replaceState(null,'','/dashboard');
-    app.innerHTML=header(true)+`<div class="admin"><aside class="sidebar"><div class="eyebrow" style="color:#b8d3c5;padding:7px">Admin workspace</div>
-      ${['Overview','Business settings','Website & Contact','Unlinked photos',...Object.keys(sections)].map(s=>`<button data-section="${esc(s)}" class="${s===adminSection?'active':''}">${esc(s)}</button>`).join('')}</aside>
-      <main class="adminmain" id="admin-main"><p class="subtle">Loading workspace…</p></main></div>`;
-    bindHeader();document.querySelectorAll('[data-section]').forEach(b=>b.onclick=()=>{adminSection=b.dataset.section;adminPage();});
+    const allSections=['Overview','Submissions','Properties','Deals & transactions','Business settings','Website & Contact','Advertisements','Owners & contacts','Property images','Property features','Unlinked photos','Website settings','Admin users','Activity logs'];
+    const navItem=(label,icon)=>`<button type="button" data-admin-section="${esc(label)}" class="${label===adminSection?'active':''}"><span class="admin-nav-icon">${icon}</span><span>${esc(label)}</span></button>`;
+    app.innerHTML=header(true)+`<div class="admin-layout">
+      <aside class="sidebar" aria-label="Admin navigation">
+        <div class="sidebar-label">WORKSPACE</div>
+        ${navItem('Overview','⌂')}${navItem('Submissions','▤')}${navItem('Properties','▦')}${navItem('Deals & transactions','⇄')}
+        <div class="sidebar-label">MANAGEMENT</div>
+        ${allSections.filter(x=>!['Overview','Submissions','Properties','Deals & transactions'].includes(x)).map(x=>navItem(x,'◦')).join('')}
+      </aside>
+      <main class="adminmain" id="admin-main"><div class="admin-loading"><span class="loading-dot"></span> Loading workspace…</div></main>
+      <nav class="admin-bottomnav" aria-label="Main navigation">
+        ${navItem('Overview','⌂')}${navItem('Submissions','▤')}${navItem('Properties','▦')}${navItem('Deals & transactions','⇄')}
+        <button type="button" data-admin-more="true"><span class="admin-nav-icon">☰</span><span>More</span></button>
+      </nav>
+      <div class="admin-more-panel" id="admin-more-panel" hidden>
+        <div class="admin-more-head"><strong>More tools</strong><button type="button" id="close-admin-more">✕</button></div>
+        ${allSections.filter(x=>!['Overview','Submissions','Properties','Deals & transactions'].includes(x)).map(x=>navItem(x,'◦')).join('')}
+      </div>
+    </div>`;
+    bindHeader();
+    document.querySelectorAll('[data-admin-section]').forEach(b=>b.onclick=()=>{adminSection=b.dataset.adminSection;adminPage();});
+    $('close-admin-more')?.addEventListener('click',()=>{$('admin-more-panel').hidden=true;});
+    document.querySelector('[data-admin-more]')?.addEventListener('click',()=>{$('admin-more-panel').hidden=!$('admin-more-panel').hidden;});
     const current=adminSection;
     try{
       if(current==='Business settings'){businessSettings();return;}
       if(current==='Website & Contact'){websiteContactSettings();return;}
       if(current==='Unlinked photos'){await unlinkedPhotosPage();return;}
       if(current==='Overview'){
-        const results=await Promise.all(['submissions','properties','advertisements'].map(t=>db.from(t).select('*',{count:'exact',head:true})));
-        if(results.some(r=>r.error))throw results.find(r=>r.error).error;
+        const [submissionCount,propertyCount,adCount,pendingResult,activeResult]=await Promise.all([
+          db.from('submissions').select('*',{count:'exact',head:true}),
+          db.from('properties').select('*',{count:'exact',head:true}),
+          db.from('advertisements').select('*',{count:'exact',head:true}),
+          db.from('submissions').select('submission_id,submission_code,title,neighborhood,category,submission_type,photo_paths,created_at').eq('status','pending').order('created_at',{ascending:false}).limit(3),
+          db.from('properties').select('*',{count:'exact',head:true}).eq('is_active',true).eq('approval_status','approved').eq('status','Available')
+        ]);
+        const failure=[submissionCount,propertyCount,adCount,pendingResult,activeResult].find(x=>x.error);
+        if(failure)throw failure.error;
         if(current!==adminSection)return;
-        $('admin-main').innerHTML=`<div class="eyebrow">Workspace overview</div><h2>Dashboard</h2><div class="stats">
-          ${results.map((r,i)=>`<div class="stat"><span class="subtle">${['Submissions','Properties','Advertisements'][i]}</span><strong>${r.count??0}</strong></div>`).join('')}</div>
-          <button class="primary" id="review-queue">Review submissions</button>`;
-        $('review-queue').onclick=()=>{adminSection='Submissions';adminPage();};return;
+        const pending=pendingResult.data||[];
+        const pendingCards=await Promise.all(pending.map(async p=>{
+          const path=(p.photo_paths||[])[0];
+          if(!path)return p;
+          try{const signed=await db.storage.from(cfg.pendingBucket).createSignedUrl(path,600);return {...p,_thumb:signed.error?null:signed.data?.signedUrl};}
+          catch{return p;}
+        }));
+        $('admin-main').innerHTML=`
+          <div class="admin-page-heading"><div><div class="eyebrow">WORKSPACE OVERVIEW</div><h2>Dashboard</h2><p class="subtle">Your Shahdadpur property marketplace at a glance.</p></div><span class="admin-live-pill"><i></i> Workspace active</span></div>
+          <div class="admin-quick-actions">
+            <button class="primary" id="review-queue">▤ &nbsp;Review submissions <span class="count-bubble">${submissionCount.count??0}</span></button>
+            <button id="new-admin-property">＋ &nbsp;New Property</button>
+            <button id="admin-filter">▽ &nbsp;Filter</button>
+          </div>
+          <section class="admin-stats-grid" aria-label="Workspace statistics">
+            <article class="admin-stat-card"><div class="admin-stat-top"><span>Submissions</span><span class="admin-stat-icon">▤</span></div><strong>${submissionCount.count??0}</strong><small>All submitted properties</small></article>
+            <article class="admin-stat-card"><div class="admin-stat-top"><span>Properties</span><span class="admin-stat-icon">▦</span></div><strong>${propertyCount.count??0}</strong><small>Recorded listings</small></article>
+            <article class="admin-stat-card"><div class="admin-stat-top"><span>Advertisements</span><span class="admin-stat-icon">⚑</span></div><strong>${adCount.count??0}</strong><small>Campaign records</small></article>
+          </section>
+          <section class="admin-activity-strip"><div><strong>${pending.length||0}</strong><span>Pending reviews shown</span></div><div><strong>${activeResult.count??0}</strong><span>Active listings</span></div></section>
+          <section class="admin-pending-section">
+            <div class="admin-section-heading"><div><div class="eyebrow">ACTION REQUIRED</div><h3>Pending submissions</h3></div><button type="button" class="text-button" id="all-pending">View all →</button></div>
+            <div class="admin-pending-list">${pendingCards.length?pendingCards.map((p,i)=>`<article class="admin-pending-card">
+              <div class="admin-pending-thumb">${p._thumb?'<img src="'+esc(p._thumb)+'" alt="">':p.category==='House'?'⌂':p.category==='Shop'?'▣':p.category==='Plot'?'▱':'▦'}</div>
+              <div class="admin-pending-info"><span class="admin-pending-status">Pending review</span><strong>${esc(p.title||'Untitled property')}</strong><small>${esc(p.neighborhood||'Shahdadpur')} · ${esc(p.category||'Property')} · ${esc(p.submission_type||'')}</small></div>
+              <div class="admin-pending-actions"><button type="button" class="primary" data-pending-review="${esc(p.submission_id)}">Review</button></div>
+            </article>`).join(''):'<div class="admin-empty"><span>✓</span><strong>All caught up</strong><p>No pending submissions right now.</p></div>'}</div>
+          </section>`;
+        $('review-queue').onclick=()=>{adminSection='Submissions';adminPage();};
+        $('all-pending').onclick=()=>{adminSection='Submissions';adminPage();};
+        $('new-admin-property').onclick=()=>{adminSection='Properties';adminPage().then(()=>setTimeout(()=>$('new-record')?.click(),0));};
+        $('admin-filter').onclick=()=>{adminSection='Submissions';adminPage().then(()=>setTimeout(()=>$('record-search')?.focus(),0));};
+        document.querySelectorAll('[data-pending-review]').forEach(btn=>btn.onclick=async()=>{const id=btn.dataset.pendingReview;const row=pending.find(x=>x.submission_id===id);if(row)review(row);});
+        return;
       }
       const [table,key]=sections[current];
-      let query=db.from(table).select('*');
-      if(table==='submissions'||table==='properties')query=query.in('submission_type',['Sale','Rent']);
-      const {data,error:e}=await query.limit(500);
-      if(e)throw e;
+      const data=await fetchAllAdminRows(()=>{
+        let paged=db.from(table).select('*');
+        if(table==='submissions'||table==='properties')paged=paged.in('submission_type',['Sale','Rent']);
+        return paged;
+      });
       if(current!==adminSection)return;
       adminRows=data||[];
       if(current==='Submissions'&&adminRows.length){
-        const {data:properties,error:propertyError}=await db.from('properties').select('public_id,approval_status,is_active,status').in('submission_type',['Sale','Rent']);
-        if(propertyError)throw propertyError;
+        const properties=await fetchAllAdminRows(()=>db.from('properties').select('public_id,approval_status,is_active,status').in('submission_type',['Sale','Rent']));
         const byPublicId=new Map((properties||[]).map(p=>[p.public_id,p]));
         adminRows=adminRows.map(row=>{
           const publicId='PM-'+String(row.submission_id||'').replaceAll('-','').slice(0,12).toUpperCase();
           const listing=byPublicId.get(publicId);
           let listingState='Not published';
-          if(listing){
-            if(listing.status==='Sold'||listing.status==='Leased')listingState=listing.status;
-            else if(!listing.is_active)listingState='Inactive';
-            else if(listing.approval_status==='approved')listingState='Live';
-            else listingState='Draft';
-          }
+          if(listing){if(listing.status==='Sold'||listing.status==='Leased')listingState=listing.status;else if(!listing.is_active)listingState='Inactive';else if(listing.approval_status==='approved')listingState='Live';else listingState='Draft';}
           return {...row,_listingState:listingState};
         });
       }
       renderAdminRecords(current);
-    }catch(e){if($('admin-main'))$('admin-main').innerHTML=`<h2>${esc(current)}</h2><p class="notice error">${esc(error(e))}</p>`;}
+    }catch(e){if($('admin-main'))$('admin-main').innerHTML=`<div class="admin-error"><h2>${esc(current)}</h2><p class="notice error">${esc(error(e))}</p></div>`;}
+  }
+  async function listStorageImages(bucketName,prefix=''){
+    const bucket=db.storage.from(bucketName),files=[];
+    const walk=async(dir)=>{
+      let offset=0;
+      while(true){
+        const {data,error:e}=await bucket.list(dir,{limit:1000,offset,sortBy:{column:'name',order:'asc'}});
+        if(e)throw e;
+        for(const item of data||[]){
+          const path=dir?dir+'/'+item.name:item.name;
+          if(item.id===null){
+            if(bucketName===cfg.publicBucket&&path==='media/ads')continue;
+            await walk(path);
+          }else if(/\.(jpe?g|png|webp)$/i.test(item.name)){
+            files.push({bucket:bucketName,path,name:item.name,created_at:item.created_at||item.updated_at||null,metadata:item.metadata||{}});
+          }
+        }
+        if(!data||data.length<1000)break;
+        offset+=data.length;
+      }
+    };
+    await walk(prefix);
+    return files;
+  }
+  async function fetchAllAdminRows(makeQuery){
+    const rows=[];let from=0;
+    while(true){
+      const {data,error:e}=await makeQuery().range(from,from+999);
+      if(e)throw e;
+      rows.push(...(data||[]));
+      if(!data||data.length<1000)break;
+      from+=1000;
+    }
+    return rows;
   }
   async function unlinkedPhotosPage(){
     const main=$('admin-main');
-    main.innerHTML='<div class="eyebrow">Storage maintenance</div><h2>Unlinked photos</h2><p class="subtle">Photos uploaded to pending storage but not attached to any submission or property. Only confirmed unlinked files appear here.</p><p class="notice">Deleting a photo here permanently removes its file from Supabase Storage. Linked listing photos are never shown.</p><p class="subtle">Scanning storage…</p>';
-    const bucket=db.storage.from(cfg.pendingBucket);
-    const [submissions,propertyImages]=await Promise.all([
-      db.from('submissions').select('photo_paths'),
-      db.from('property_images').select('object_path')
+    main.innerHTML='<div class="eyebrow">Storage maintenance</div><h2>Unlinked Photos & Status</h2><p class="subtle">Dono property photo buckets scan ho rahe hain. Har photo ke saath uska listing status show hoga. Live listing ki original photo protected rahegi; sirf confirmed duplicate original ya non-live/extra photo delete ki ja sakti hai.</p><p class="subtle">Scanning storage and matching database records…</p>';
+    const [submissions,properties,imageRows,advertisements,pendingFiles,publicFiles]=await Promise.all([
+      fetchAllAdminRows(()=>db.from('submissions').select('submission_id,submission_code,title,status,photo_paths')),
+      fetchAllAdminRows(()=>db.from('properties').select('id,public_id,title,approval_status,is_active,status,submission_type,category')),
+      fetchAllAdminRows(()=>db.from('property_images').select('image_id,property_id,submission_id,object_path,image_url,is_cover,sort_order')),
+      fetchAllAdminRows(()=>db.from('advertisements').select('media_url')),
+      listStorageImages(cfg.pendingBucket,'pending'),
+      listStorageImages(cfg.publicBucket,'')
     ]);
-    if(submissions.error)throw submissions.error;
-    if(propertyImages.error)throw propertyImages.error;
-    const linked=new Set();
-    for(const row of submissions.data||[])for(const path of row.photo_paths||[])if(path)linked.add(path);
-    for(const row of propertyImages.data||[])if(row.object_path)linked.add(row.object_path);
-    const files=[];
-    const {data:roots,error:rootError}=await bucket.list('pending',{limit:1000,sortBy:{column:'name',order:'asc'}});
-    if(rootError)throw rootError;
-    for(const folder of roots||[]){
-      if(folder.id!==null)continue;
-      const dir='pending/'+folder.name;
-      const {data:items,error:itemError}=await bucket.list(dir,{limit:1000,sortBy:{column:'name',order:'asc'}});
-      if(itemError)throw itemError;
-      for(const item of items||[]){
-        if(item.id===null)continue;
-        const path=dir+'/'+item.name;
-        if(!linked.has(path))files.push({name:item.name,path,created_at:item.created_at||item.updated_at||null,metadata:item.metadata||{}});
+    const byPublicId=new Map((properties||[]).map(p=>[p.public_id,p]));
+    const submissionRefs=new Map(),imageRefs=new Map();
+    for(const sub of submissions||[])for(const path of sub.photo_paths||[]){
+      if(!path)continue;
+      if(!submissionRefs.has(path))submissionRefs.set(path,[]);
+      submissionRefs.get(path).push(sub);
+    }
+    for(const row of imageRows||[]){
+      if(!row.object_path)continue;
+      if(!imageRefs.has(row.object_path))imageRefs.set(row.object_path,[]);
+      imageRefs.get(row.object_path).push(row);
+    }
+    const listingForSubmission=sub=>{
+      const id='PM-'+String(sub.submission_id||'').replaceAll('-','').slice(0,12).toUpperCase();
+      return byPublicId.get(id)||null;
+    };
+    const stateOf=p=>{
+      if(!p)return 'Not published';
+      if(p.status==='Sold'||p.status==='Leased')return p.status;
+      if(!p.is_active||p.status==='Inactive')return 'Inactive';
+      if(p.approval_status==='rejected')return 'Rejected';
+      if(p.approval_status!=='approved')return 'Draft';
+      return 'Live';
+    };
+    const adMediaPaths=new Set((advertisements||[]).map(ad=>{
+      const url=String(ad.media_url||''),marker='/storage/v1/object/public/'+cfg.publicBucket+'/',at=url.indexOf(marker);
+      return at>=0?decodeURIComponent(url.slice(at+marker.length)):'';
+    }).filter(Boolean));
+    const files=[...(pendingFiles||[]),...(publicFiles||[]).filter(file=>!adMediaPaths.has(file.path)&&!file.path.startsWith('media/ads/')&&(!file.path.startsWith('media/')||imageRefs.has(file.path)))];
+    for(const file of files){
+      file.imageRows=imageRefs.get(file.path)||[];
+      file.submissionRefs=submissionRefs.get(file.path)||[];
+      file.relatedSubmissionIds=[...new Set(file.submissionRefs.map(x=>x.submission_id))];
+      file.canDelete=false;file.group='extra';file.status='Extra / Unlinked';file.listingLabel='No database link';
+      if(file.imageRows.length){
+        const states=file.imageRows.map(row=>stateOf(properties.find(p=>p.id===row.property_id)));
+        const linkedLiveSubmission=file.submissionRefs.some(sub=>stateOf(listingForSubmission(sub))==='Live');
+        const liveIndex=states.findIndex(x=>x==='Live');
+        if(liveIndex>=0||linkedLiveSubmission){file.status='Live listing';file.group='live';file.canDelete=false;}
+        else{file.status='Not live · '+(states[0]||'Not published');file.group='not-live';file.canDelete=true;}
+        const row=file.imageRows[0],property=properties.find(p=>p.id===row.property_id);
+        file.listingLabel=property?.title||property?.public_id||'Listing record';
+        file.relatedImageIds=file.imageRows.map(x=>x.image_id);
+      }else if(file.submissionRefs.length){
+        const refs=file.submissionRefs.map(sub=>({sub,property:listingForSubmission(sub)}));
+        const liveRefs=refs.filter(x=>stateOf(x.property)==='Live');
+        const duplicateLiveOriginal=file.bucket===cfg.pendingBucket&&liveRefs.length===refs.length&&liveRefs.length>0&&liveRefs.every(({sub,property})=>(imageRows||[]).some(row=>row.property_id===property.id&&row.submission_id===sub.submission_id&&row.object_path.split('/').pop()===file.path.split('/').pop()));
+        if(duplicateLiveOriginal){
+          file.status='Live · duplicate pending original';file.group='live-duplicate';file.canDelete=true;
+          file.listingLabel=liveRefs.map(x=>x.property.title||x.property.public_id).join(', ');
+        }else if(liveRefs.length){
+          file.status='Live listing · source protected';file.group='live';file.canDelete=false;
+          file.listingLabel=liveRefs.map(x=>x.property?.title||x.property?.public_id||'Live listing').join(', ');
+        }else{
+          const states=refs.map(x=>x.sub.status==='pending'?'Pending':x.sub.status==='rejected'?'Rejected':x.sub.status==='approved'&&!x.property?'Approved · not published':stateOf(x.property));
+          file.status=[...new Set(states)].join(' / ');file.group='not-live';file.canDelete=true;
+          file.listingLabel=refs.map(x=>x.sub.title||x.sub.submission_code).join(', ');
+        }
+        file.relatedSubmissionIds=[...new Set(file.submissionRefs.map(x=>x.submission_id))];
       }
     }
     if(adminSection!=='Unlinked photos')return;
-    if(!files.length){
-      main.innerHTML='<div class="eyebrow">Storage maintenance</div><h2>Unlinked photos</h2><p class="notice">No unlinked photos found. All scanned pending photos are attached to a submission or listing.</p><button class="primary" id="refresh-unlinked">Scan again</button>';
-      $('refresh-unlinked').onclick=()=>adminPage();return;
-    }
-    const cards=await Promise.all(files.map(async file=>{
-      const {data,error:signError}=await bucket.createSignedUrl(file.path,3600);
-      const src=!signError?data.signedUrl:'';
-      const size=Number(file.metadata.size)||0;
-      return '<article class="record"><div class="record-body">'+(src?'<img src="'+esc(src)+'" alt="Unlinked property photo" style="width:100%;max-height:210px;object-fit:contain;border-radius:10px;background:#eef2ef">':'<p class="notice">Preview unavailable</p>')+'<strong>'+esc(file.name)+'</strong><p class="subtle">'+(size? (size/1024).toFixed(1)+' KB · ':'')+esc(file.created_at?new Date(file.created_at).toLocaleString():'Upload date unavailable')+'</p><button type="button" class="danger" data-delete-unlinked="'+esc(file.path)+'">Delete photo permanently</button></div></article>';
-    }));
-    main.innerHTML='<div class="eyebrow">Storage maintenance</div><h2>Unlinked photos ('+files.length+')</h2><p class="subtle">These files are not referenced by any submission or property record. Review each preview before deleting.</p><div class="records">'+cards.join('')+'</div><button class="secondary" id="refresh-unlinked">Scan again</button>';
-    main.querySelectorAll('[data-delete-unlinked]').forEach(button=>button.onclick=async()=>{
-      const path=button.dataset.deleteUnlinked;
-      if(!window.confirm('Permanently delete this unlinked photo from Supabase Storage? This cannot be undone.'))return;
-      button.disabled=true;
-      try{
-        const removed=await bucket.remove([path]);
-        if(removed.error)throw removed.error;
-        await log('delete','unlinked_storage_photo',path);
-        toast('Unlinked photo permanently deleted from storage.');
-        await unlinkedPhotosPage();
-      }catch(err){toast('Delete failed: '+error(err));button.disabled=false;}
-    });
-    $('refresh-unlinked').onclick=()=>adminPage();
-  }
-  function businessSettings(){
-    const cp=policy(),main=$('admin-main');
-    main.innerHTML=`<div class="eyebrow">Marketplace configuration</div><h2>Business settings</h2>
-      <p class="subtle">Set each commission independently. Switch it off to charge nobody in that payer category.</p>
-      <form id="business-form"><div class="formgrid" style="margin-top:15px">
-      ${select('Seller commission','seller_enabled',['On','Off'],cp.seller_enabled?'On':'Off')}
-      ${field('Seller rate (%)','seller','number',cp.seller,'required min="0" max="100" step="0.01"')}
-      ${select('Buyer commission','buyer_enabled',['On','Off'],cp.buyer_enabled?'On':'Off')}
-      ${field('Buyer rate (%)','buyer','number',cp.buyer,'required min="0" max="100" step="0.01"')}
-      ${select('Landlord commission','landlord_enabled',['On','Off'],cp.landlord_enabled?'On':'Off')}
-      ${field('Landlord rate (%)','landlord','number',cp.landlord,'required min="0" max="100" step="0.01"')}
-      ${select('Tenant commission','tenant_enabled',['On','Off'],cp.tenant_enabled?'On':'Off')}
-      ${field('Tenant rate (%)','tenant','number',cp.tenant,'required min="0" max="100" step="0.01"')}
-      ${area('Shahdadpur areas — one per line','areas',cityAreas.join('\n'))}</div>
-      <p id="business-error" class="notice error" hidden></p><div class="formactions"><button class="primary">Save settings</button></div></form>`;
-    $('business-form').onsubmit=async e=>{
-      e.preventDefault();const form=e.target,button=form.querySelector('button'),f=new FormData(form);button.disabled=true;
-      try{
-        const next=Object.fromEntries(['seller','buyer','landlord','tenant'].map(k=>[k,Number(f.get(k))]));
-        const enabled=Object.fromEntries(['seller','buyer','landlord','tenant'].map(k=>[k+'_enabled',f.get(k+'_enabled')==='On']));
-        const lines=k=>[...new Set(String(f.get(k)).split(/\r?\n/).map(v=>v.trim()).filter(Boolean))];
-        const areas=lines('areas');if(!areas.length)throw Error('Add at least one area.');
-        for(const [transaction,payer,key] of [['Sale','Seller','seller'],['Sale','Buyer','buyer'],['Rent','Landlord','landlord'],['Rent','Tenant','tenant']]){
-          const result=await db.from('commission_settings').update({commission_type:'percentage',commission_value:next[key],is_enabled:enabled[key+'_enabled']})
-            .eq('transaction_type',transaction).eq('payer_role',payer).select('commission_id').single();
-          if(result.error)throw result.error;
-        }
-        const result=await db.from('website_settings').upsert(
-          {setting_key:'city_areas',setting_value:areas},{onConflict:'setting_key'}).select('setting_key');
-        if(result.error||result.data?.length!==1)throw result.error||Error('Areas could not be saved.');
-        const publicPolicy={...next,...enabled};
-        const publicPolicySave=await db.from('website_settings').upsert({setting_key:'commission_policy',setting_value:publicPolicy},{onConflict:'setting_key'});if(publicPolicySave.error)throw publicPolicySave.error;
-        settings.commission_policy=publicPolicy;settings.city_areas=cityAreas=areas;
-        await log('update','business_settings','commission_policy');toast('Business settings saved');
-      }catch(err){$('business-error').hidden=false;$('business-error').textContent=error(err);}
-      finally{button.disabled=false;}
+    let activeFilter='All',currentPage=1;
+    const pageSize=24;
+    const counts={All:files.length,Live:files.filter(f=>f.group==='live'||f.group==='live-duplicate').length,'Not live':files.filter(f=>f.group==='not-live').length,Extra:files.filter(f=>f.group==='extra').length};
+    const draw=async()=>{
+      const filtered=activeFilter==='All'?files:files.filter(f=>activeFilter==='Live'?(f.group==='live'||f.group==='live-duplicate'):activeFilter==='Not live'?f.group==='not-live':f.group==='extra');
+      const totalPages=Math.max(1,Math.ceil(filtered.length/pageSize));
+      currentPage=Math.min(currentPage,totalPages);
+      const pageFiles=filtered.slice((currentPage-1)*pageSize,currentPage*pageSize);
+      const cards=await Promise.all(pageFiles.map(async file=>{
+        const {data,error:signError}=await db.storage.from(file.bucket).createSignedUrl(file.path,3600);
+        const src=!signError?data.signedUrl:'',size=Number(file.metadata.size)||0,index=files.indexOf(file);
+        const deleteLabel=file.group==='live-duplicate'?'Remove duplicate original':'Delete non-live / extra photo';
+        return '<article class="record"><div class="record-body">'+(src?'<img src="'+esc(src)+'" alt="Property photo" style="width:100%;max-height:210px;object-fit:contain;border-radius:10px;background:#eef2ef">':'<p class="notice">Preview unavailable</p>')+'<div style="display:flex;flex-wrap:wrap;gap:7px;margin:9px 0">'+statusChip(file.status)+'</div><strong>'+esc(file.name)+'</strong><p class="subtle">'+esc(file.bucket)+' · '+(size?(size/1024).toFixed(1)+' KB · ':'')+esc(file.created_at?new Date(file.created_at).toLocaleString():'Upload date unavailable')+'</p><p class="subtle">Related: '+esc(file.listingLabel)+'</p>'+(file.canDelete?'<button type="button" class="danger" data-delete-photo="'+index+'">'+deleteLabel+'</button>':'<p class="subtle">Protected: live listing ki linked photo yahan se delete nahi ho sakti.</p>')+'</div></article>';
+      }));
+      const from=filtered.length?(currentPage-1)*pageSize+1:0,to=Math.min(currentPage*pageSize,filtered.length);
+      main.innerHTML='<div class="eyebrow">Storage maintenance</div><h2>Unlinked Photos & Status ('+files.length+')</h2><p class="subtle">Live, non-live aur extra photos alag status ke saath. Live listing ki photo protected hai; live duplicate pending original sirf tab removable hai jab uski public copy verify ho.</p><div class="tabs" style="margin:14px 0">'+['All','Live','Not live','Extra'].map(name=>'<button type="button" data-photo-filter="'+name+'" class="'+(activeFilter===name?'active':'')+'">'+name+' ('+counts[name]+')</button>').join('')+'</div><div class="records">'+(cards.length?cards.join(''):'<p class="notice">Is filter mein koi photo nahi mili.</p>')+'</div><div class="photo-pagination"><span>Showing '+from+'–'+to+' of '+filtered.length+' · Page '+currentPage+' of '+totalPages+'</span><div><button type="button" class="secondary" data-photo-page="prev" '+(currentPage===1?'disabled':'')+'>Previous</button><button type="button" class="secondary" data-photo-page="next" '+(currentPage===totalPages?'disabled':'')+'>Next</button></div></div><button class="secondary" id="refresh-unlinked">Scan again</button>';
+      main.querySelectorAll('[data-photo-filter]').forEach(button=>button.onclick=()=>{activeFilter=button.dataset.photoFilter;currentPage=1;draw();});
+      main.querySelector('[data-photo-page="prev"]').onclick=()=>{currentPage=Math.max(1,currentPage-1);draw();};
+      main.querySelector('[data-photo-page="next"]').onclick=()=>{currentPage=Math.min(totalPages,currentPage+1);draw();};
+      main.querySelector('#refresh-unlinked').onclick=()=>adminPage();
+      main.querySelectorAll('[data-delete-photo]').forEach(button=>button.onclick=async()=>{
+        const file=files[Number(button.dataset.deletePhoto)];
+        if(!file||!file.canDelete)return;
+        const confirmText=file.group==='live-duplicate'?'Is live listing ki public copy verify ho chuki hai. Pending storage wali duplicate original delete kar dein?':'Yeh photo kisi live listing ki protected photo nahi hai. Database references aur Storage file permanently delete kar dein?';
+        if(!window.confirm(confirmText))return;
+        button.disabled=true;
+        try{
+          for(const submissionId of file.relatedSubmissionIds||[]){
+            const sub=submissions.find(x=>x.submission_id===submissionId);
+            if(!sub)continue;
+            const next=(sub.photo_paths||[]).filter(path=>path!==file.path);
+            const updated=await db.from('submissions').update({photo_paths:next}).eq('submission_id',submissionId);
+            if(updated.error)throw updated.error;
+          }
+          if(file.relatedImageIds?.length){
+            const deleted=await db.from('property_images').delete().in('image_id',file.relatedImageIds);
+            if(deleted.error)throw deleted.error;
+          }
+          const removed=await db.storage.from(file.bucket).remove([file.path]);
+          if(removed.error)throw removed.error;
+          await log('delete','property_photo_inventory',file.bucket+':'+file.path);
+          toast('Photo aur uske database references delete ho gaye.');
+          await adminPage();
+        }catch(err){toast('Delete failed: '+error(err));await adminPage();}
+      });
     };
-  }
-  function websiteContactSettings(){
-    const main=$('admin-main');
-    main.innerHTML=`<div class="eyebrow">Public website controls</div><h2>Website & Contact</h2>
-      <p class="subtle">Changes are applied to the public website after saving.</p>
-      <form id="contact-settings-form"><div class="formgrid">
-        ${field('WhatsApp number (international format, digits only)','whatsapp_number','tel',settings.whatsapp_number||'','placeholder="923001234567"')}
-        ${field('Business contact phone','contact_phone','tel',settings.contact_phone||'','placeholder="+92 300 1234567"')}
-        ${field('Business email','contact_email','email',settings.contact_email||'','placeholder="info@example.com"')}
-        ${select('Show app install popup','install_prompt_enabled',['On','Off'],settings.install_prompt_enabled===false?'Off':'On')}
-      </div><p class="subtle">WhatsApp number should include country code 92 and no + sign or spaces. Install prompt availability depends on browser support; iPhone users will see manual Add to Home Screen instructions.</p>
-      <p id="contact-settings-error" class="notice error" hidden></p><div class="formactions"><button class="primary">Save website settings</button></div></form>`;
-    $('contact-settings-form').onsubmit=async e=>{
-      e.preventDefault();const f=new FormData(e.target),button=e.target.querySelector('button');button.disabled=true;
-      try{
-        const wa=String(f.get('whatsapp_number')||'').replace(/\\D/g,'');
-        const phone=String(f.get('contact_phone')||'').trim();
-        const email=String(f.get('contact_email')||'').trim();
-        if(wa&&!/^92[0-9]{10}$/.test(wa))throw Error('WhatsApp number must be Pakistan format 92 followed by 10 digits.');
-        if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error('Enter a valid business email.');
-        const install=f.get('install_prompt_enabled')==='On';
-        const rows=[
-          {setting_key:'whatsapp_number',setting_value:wa},
-          {setting_key:'contact_phone',setting_value:phone},
-          {setting_key:'contact_email',setting_value:email},
-          {setting_key:'install_prompt_enabled',setting_value:install}
-        ];
-        const result=await db.from('website_settings').upsert(rows,{onConflict:'setting_key'}).select('setting_key');
-        if(result.error||result.data?.length!==4)throw result.error||Error('Website settings could not be saved.');
-        settings.whatsapp_number=wa;settings.contact_phone=phone;settings.contact_email=email;settings.install_prompt_enabled=install;
-        await log('update','website_settings','contact_and_install');toast('Website contact settings saved.');
-      }catch(err){$('contact-settings-error').hidden=false;$('contact-settings-error').textContent=error(err);}
-      finally{button.disabled=false;}
-    };
+    await draw();
   }
   function statusChip(label){
     const value=String(label||'').toLowerCase();
@@ -524,7 +823,7 @@
       $('records').innerHTML=rows.length?rows.map(r=>`<article class="record"><strong>${esc(r.title||r.name||r.full_name||r.advertiser_name||r.setting_key||r.action||r[key])}</strong>
         ${section==='Submissions'?'<div style="display:flex;flex-wrap:wrap;gap:7px;margin:10px 0">'+statusChip(r.status)+' '+statusChip(r._listingState)+'</div>':section==='Properties'?'<div style="display:flex;flex-wrap:wrap;gap:7px;margin:10px 0">'+statusChip(r.approval_status)+' '+statusChip(r.is_active?(r.status==='Available'?'Active':r.status):'Inactive')+'</div>':''}
         <p class="subtle">${fields.slice(0,5).filter(k=>r[k]!=null).map(k=>esc(k.replaceAll('_',' '))+': '+esc(typeof r[k]==='object'?JSON.stringify(r[k]):r[k])).join(' · ')}</p>
-        <div class="formactions">${section==='Submissions'?'<button data-action="review">Review</button><button data-action="edit">Correct details</button><button data-action="verifications">Verifications</button>':section==='Activity logs'?'':'<button data-action="edit">Edit</button>'}${['Properties','Property images'].includes(section)?'<button type="button" data-action="delete" class="danger">Delete</button>':''}</div></article>`).join(''):'<p class="notice">No records found.</p>';
+        <div class="formactions">${section==='Submissions'?'<button data-action="review">Review</button><button data-action="edit">Correct details</button><button data-action="verifications">Verifications</button>':section==='Activity logs'?'':'<button data-action="edit">Edit</button>'}${['Properties','Property images','Advertisements'].includes(section)?'<button type="button" data-action="delete" class="danger">Delete</button>':''}</div></article>`).join(''):'<p class="notice">No records found.</p>';
       [...$('records').querySelectorAll('.record')].forEach((el,i)=>{
         el.querySelector('[data-action="review"]')?.addEventListener('click',()=>review(rows[i]));
         el.querySelector('[data-action="verifications"]')?.addEventListener('click',()=>manageSubmissionVerifications(rows[i]));
@@ -550,43 +849,54 @@
   function addSubmissionVerification(submission,type){
     const labels={phone:'Contact Verification',documents:'Documents Verification',physical_visit:'Physical Visit'};
     openModal('Add '+labels[type],`<form id="verification-add-form">${select('Status','status',['pending','verified','rejected'],'pending')}${area('Admin notes','notes','','') }<p id="verification-add-error" class="notice error" hidden></p><div class="formactions"><button class="primary">Save verification</button></div></form>`);
-    $('verification-add-form').onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target),status=fd.get('status');const btn=e.target.querySelector('button.primary');btn.disabled=true;try{const result=await db.from('verification_records').insert({submission_id:submission.submission_id,verification_type:type,status,notes:fd.get('notes')||null,verified_by:status==='verified'?adminUser.id:null,verified_at:status==='verified'?new Date().toISOString():null});if(result.error)throw result.error;await log('create','verification_records',submission.submission_id);await manageSubmissionVerifications(submission);}catch(err){const el=$('verification-add-error');el.hidden=false;el.textContent=error(err);btn.disabled=false;}};
+    $('verification-add-form').onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target),status=fd.get('status');const btn=e.target.querySelector('button.primary');btn.disabled=true;try{const publicId='PM-'+submission.submission_id.replaceAll('-','').slice(0,12).toUpperCase();const property=await db.from('properties').select('id').eq('public_id',publicId).maybeSingle();if(property.error)throw property.error;const result=await db.from('verification_records').insert({submission_id:submission.submission_id,property_id:property.data?.id||null,verification_type:type,status,notes:fd.get('notes')||null,verified_by:status==='verified'?adminUser.id:null,verified_at:status==='verified'?new Date().toISOString():null});if(result.error)throw result.error;await log('create','verification_records',submission.submission_id);await manageSubmissionVerifications(submission);}catch(err){const el=$('verification-add-error');el.hidden=false;el.textContent=error(err);btn.disabled=false;}};
   }
   async function deleteAdminRecord(section,row){
-    const label=section==='Properties'?(row.public_id||row.title||row.id):'this property photo';
+    const label=section==='Properties'?(row.public_id||row.title||row.id):section==='Advertisements'?(row.title||row.advertiser_name||row.ad_id):'this property photo';
     if(!window.confirm(section==='Properties'
       ?'Permanently delete '+label+'? Its property photos will also be removed from Supabase Storage. Deal history and the original submission record will be retained.'
-      :'Permanently delete this photo and its Supabase Storage file?'))return;
+      :section==='Advertisements'?'Permanently delete advertisement '+label+' and its uploaded media?':'Permanently delete this photo and its Supabase Storage file?'))return;
     try{
+      let storageCleanupFailed=false;
       if(section==='Property images'){
         if(!row.object_path)throw Error('Storage object path is missing; deletion stopped to avoid leaving an untracked file.');
-        const removed=await db.storage.from(cfg.publicBucket).remove([row.object_path]);
-        if(removed.error)throw removed.error;
         const result=await db.from('property_images').delete().eq('image_id',row.image_id);
         if(result.error)throw result.error;
+        const removed=await db.storage.from(cfg.publicBucket).remove([row.object_path]);
+        if(removed.error){storageCleanupFailed=true;console.warn('Deleted photo row; orphaned storage file needs review:',removed.error);}
+      }else if(section==='Advertisements'){
+        const url=String(row.media_url||'');
+        const marker='/storage/v1/object/public/'+cfg.publicBucket+'/';
+        const at=url.indexOf(marker);
+        const paused=await db.from('advertisements').update({status:'paused'}).eq('ad_id',row.ad_id);
+        if(paused.error)throw paused.error;
+        if(at>=0){const path=decodeURIComponent(url.slice(at+marker.length));const removed=await db.storage.from(cfg.publicBucket).remove([path]);if(removed.error)throw removed.error;}
+        const deleted=await db.from('advertisements').delete().eq('ad_id',row.ad_id);
+        if(deleted.error)throw deleted.error;
       }else if(section==='Properties'){
         const {data:images,error:imageError}=await db.from('property_images').select('object_path,submission_id').eq('property_id',row.id);
         if(imageError)throw imageError;
-        const paths=(images||[]).map(x=>x.object_path).filter(Boolean);
-        if(paths.length){
-          const removed=await db.storage.from(cfg.publicBucket).remove(paths);
-          if(removed.error)throw removed.error;
-        }
+        const publicPaths=[...new Set((images||[]).map(x=>x.object_path).filter(Boolean))];
         const submissionIds=[...new Set((images||[]).map(x=>x.submission_id).filter(Boolean))];
+        const pendingPaths=[];
         for(const submissionId of submissionIds){
           const {data:submission,error:submissionError}=await db.from('submissions').select('photo_paths').eq('submission_id',submissionId).maybeSingle();
           if(submissionError)throw submissionError;
-          const pendingPaths=(submission?.photo_paths||[]).filter(Boolean);
-          if(pendingPaths.length){
-            const removed=await db.storage.from(cfg.pendingBucket).remove(pendingPaths);
-            if(removed.error)throw removed.error;
-          }
+          pendingPaths.push(...(submission?.photo_paths||[]).filter(Boolean));
         }
         const result=await db.from('properties').delete().eq('id',row.id);
         if(result.error)throw result.error;
+        for(const submissionId of submissionIds){
+          const cleared=await db.from('submissions').update({photo_paths:[]}).eq('submission_id',submissionId);
+          if(cleared.error)throw cleared.error;
+        }
+        if(publicPaths.length){const removed=await db.storage.from(cfg.publicBucket).remove(publicPaths);if(removed.error){storageCleanupFailed=true;console.warn('Public photo cleanup needs review:',removed.error);}}
+        const uniquePending=[...new Set(pendingPaths)];
+        if(uniquePending.length){const removed=await db.storage.from(cfg.pendingBucket).remove(uniquePending);if(removed.error){storageCleanupFailed=true;console.warn('Pending photo cleanup needs review:',removed.error);}}
       }else return;
-      await log('delete',section==='Properties'?'properties':'property_images',section==='Properties'?row.id:row.image_id);
-      toast(section==='Properties'?'Listing deleted; its stored photos were removed.':'Photo and stored file deleted.');
+      await log('delete',section==='Properties'?'properties':section==='Advertisements'?'advertisements':'property_images',section==='Properties'?row.id:section==='Advertisements'?row.ad_id:row.image_id);
+      if(section==='Advertisements')await refreshHomepageAd().catch(()=>{});
+      toast(storageCleanupFailed?'Database records deleted; some Storage files remain in Unlinked Photos.':section==='Properties'?'Listing deleted; its stored photos were removed.':section==='Advertisements'?'Advertisement and uploaded media deleted.':'Photo and stored file deleted.');
       await adminPage();
     }catch(err){
       toast('Delete failed: '+error(err));
@@ -595,7 +905,7 @@
   }
   function editRecord(section,row){
     const [table,key,fields]=sections[section];
-    const inputs=fields.map(k=>{
+    const inputs=fields.filter(k=>!(section==='Submissions'&&k==='status')).map(k=>{
       const value=row?.[k]??'';
       if(k==='neighborhood')return select('Area / neighborhood',k,[...new Set([...cityAreas,...(value?[String(value)]:[])])],value);
       if(k==='status'&&section==='Properties')return select('Listing status',k,['Available','Sold','Leased','Inactive'],value||'Available');
@@ -621,7 +931,7 @@
       ${media?'<label class="field full"><span>Upload media</span><input name="media_file" type="file" accept="image/jpeg,image/png,image/webp,video/mp4"></label>':''}</div>
       <p id="record-error" class="notice error" hidden></p><div class="formactions"><button class="primary">Save</button></div></form>`);
     $('record-form').onsubmit=async e=>{
-      e.preventDefault();const f=new FormData(e.target),changes={};
+      e.preventDefault();const f=new FormData(e.target),changes={};let uploadedMediaPath=null;
       try{
         for(const [k,v] of f.entries()){
           if(k==='media_file')continue;
@@ -633,12 +943,20 @@
         const file=f.get('media_file');
         if(file?.size){
           if(!['image/jpeg','image/png','image/webp','video/mp4'].includes(file.type))throw Error('Use a JPEG, PNG, WebP or MP4 file.');
-          if(file.size>(section==='Property images'?5:20)*1024*1024)throw Error(section==='Property images'?'Property photos must be up to 5 MB each.':'Advertisement media must be up to 20 MB.');
+          if(file.size>(section==='Property images'?10:20)*1024*1024)throw Error(section==='Property images'?'Property photos must be up to 10 MB each.':'Advertisement media must be up to 20 MB.');
           if(section==='Property images'&&file.type==='video/mp4')throw Error('Property images must be photos.');
+          if(section==='Property images'&&!row){
+            const propertyId=String(f.get('property_id')||'').trim();
+            if(!propertyId)throw Error('Select the property before uploading its photo.');
+            const existingCount=await db.from('property_images').select('image_id',{count:'exact',head:true}).eq('property_id',propertyId);
+            if(existingCount.error)throw existingCount.error;
+            if((existingCount.count||0)>=3)throw Error('A listing can have a maximum of 3 photos.');
+          }
           const uploadFile=section==='Property images'?await compressPropertyPhoto(file):file;
           const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','video/mp4':'mp4'}[uploadFile.type]||'jpg';
-          const path='media/'+crypto.randomUUID()+'.'+ext;
+          const path=section==='Advertisements'?'media/ads/'+crypto.randomUUID()+'.'+ext:String(f.get('property_id')||'').trim()+'/'+crypto.randomUUID()+'.'+ext;
           const uploaded=await db.storage.from(cfg.publicBucket).upload(path,uploadFile,{contentType:uploadFile.type});if(uploaded.error)throw uploaded.error;
+          uploadedMediaPath=path;
           const url=db.storage.from(cfg.publicBucket).getPublicUrl(path).data.publicUrl;
           if(section==='Advertisements'){changes.media_url=url;changes.media_type=file.type==='video/mp4'?'video':'image';}
           else{changes.object_path=path;changes.image_url=url;}
@@ -654,6 +972,15 @@
         }
         const result=row?await db.from(table).update(changes).eq(key,row[key]):await db.from(table).insert(changes);
         if(result.error)throw result.error;
+        uploadedMediaPath=null;
+        if(file?.size&&row&&section==='Property images'&&row.object_path&&changes.object_path!==row.object_path){
+          const oldFile=await db.storage.from(cfg.publicBucket).remove([row.object_path]);
+          if(oldFile.error)console.warn('Old listing photo cleanup needs review:',oldFile.error);
+        }
+        if(file?.size&&row&&section==='Advertisements'&&row.media_url&&changes.media_url!==row.media_url){
+          const oldUrl=String(row.media_url),marker='/storage/v1/object/public/'+cfg.publicBucket+'/',at=oldUrl.indexOf(marker);
+          if(at>=0){const oldPath=decodeURIComponent(oldUrl.slice(at+marker.length));const oldFile=await db.storage.from(cfg.publicBucket).remove([oldPath]);if(oldFile.error)console.warn('Old advertisement media cleanup needs review:',oldFile.error);}
+        }
         if(section==='Submissions'&&row){
           const publicId='PM-'+row.submission_id.replaceAll('-','').slice(0,12).toUpperCase();
           const mapped={};for(const [source,target] of [['title','title'],['category','category'],['neighborhood','neighborhood'],['address','address'],['area_value','area'],['area_unit','area_unit'],['asking_price','price'],['price_mode','price_mode'],['description','description'],['bedrooms','bedrooms'],['bathrooms','bathrooms'],['submission_type','submission_type']])if(Object.prototype.hasOwnProperty.call(changes,source))mapped[target]=changes[source];
@@ -661,7 +988,10 @@
         }
         if(section==='Advertisements'){try{await refreshHomepageAd();}catch{toast('Advertisement saved, but homepage update failed.');}}
         await log(row?'update':'create',table,row?.[key]||changes[key]);modal.close();toast('Record saved');await adminPage();
-      }catch(e){$('record-error').hidden=false;$('record-error').textContent=error(e);}
+      }catch(e){
+        if(uploadedMediaPath){const cleanup=await db.storage.from(cfg.publicBucket).remove([uploadedMediaPath]);if(cleanup.error)console.warn('Failed media save cleanup needs review:',cleanup.error);}
+        $('record-error').hidden=false;$('record-error').textContent=error(e);
+      }
     };
     if(section==='Deals & transactions'){
       const f=$('record-form'),calc=()=>{
@@ -680,34 +1010,32 @@
   }
   async function deleteSubmissionAndListing(r){
     const publicId='PM-'+r.submission_id.replaceAll('-','').slice(0,12).toUpperCase();
-    const {data:property,error:propertyError}=await db.from('properties').select('id,owner_contact_id').eq('public_id',publicId).maybeSingle();
+    const {data:property,error:propertyError}=await db.from('properties').select('id').eq('public_id',publicId).maybeSingle();
     if(propertyError)throw propertyError;
     let imageQuery=db.from('property_images').select('object_path');
     imageQuery=property?.id?imageQuery.or('property_id.eq.'+property.id+',submission_id.eq.'+r.submission_id):imageQuery.eq('submission_id',r.submission_id);
     const {data:images,error:imageError}=await imageQuery;
     if(imageError)throw imageError;
-    const publicPaths=(images||[]).map(x=>x.object_path).filter(Boolean);
-    const pendingPaths=(r.photo_paths||[]).filter(Boolean);
-    const uniquePublic=[...new Set(publicPaths)],uniquePending=[...new Set(pendingPaths)];
-    if(uniquePublic.length){
-      const removed=await db.storage.from(cfg.publicBucket).remove(uniquePublic);
-      if(removed.error)throw removed.error;
-    }
-    if(uniquePending.length){
-      const removed=await db.storage.from(cfg.pendingBucket).remove(uniquePending);
-      if(removed.error)throw removed.error;
-    }
+    const publicPaths=[...new Set((images||[]).map(x=>x.object_path).filter(Boolean))];
+    const pendingPaths=[...new Set((r.photo_paths||[]).filter(Boolean))];
     if(property?.id){
       const deletedProperty=await db.from('properties').delete().eq('id',property.id);
       if(deletedProperty.error)throw deletedProperty.error;
     }
     const deletedSubmission=await db.from('submissions').delete().eq('submission_id',r.submission_id);
     if(deletedSubmission.error)throw deletedSubmission.error;
-    // Preserve owners_contacts records even when their submission/property is deleted.
+    // Database rows are removed first; a Storage failure leaves discoverable unlinked objects, not broken live listings.
+    let cleanupFailed=false;
+    if(publicPaths.length){const removed=await db.storage.from(cfg.publicBucket).remove(publicPaths);if(removed.error){cleanupFailed=true;console.warn('Public photo cleanup needs review:',removed.error);}}
+    if(pendingPaths.length){const removed=await db.storage.from(cfg.pendingBucket).remove(pendingPaths);if(removed.error){cleanupFailed=true;console.warn('Pending photo cleanup needs review:',removed.error);}}
     await log('delete','submissions_and_listing',r.submission_id);
+    return {cleanupFailed};
   }
   async function review(r){
-    const isApproved=r.status==='approved';
+    const listingState=r._listingState||'Not published';
+    const isLive=listingState==='Live';
+    const isTerminal=['Sold','Leased'].includes(listingState);
+    const canApprove=!isLive&&!isTerminal;
     const outcomeLabel=r.submission_type==='Rent'?'Leased':'Sold';
     openModal('Review submission',`<p class="eyebrow">${esc(r.submission_code)}</p><h3>${esc(r.title)}</h3>
       <p class="subtle">${esc(displayType(r.submission_type))} · ${esc(r.category)} · ${esc(r.neighborhood)}</p><p><button type="button" class="secondary" id="correct-submission">Correct listing details</button></p>
@@ -716,16 +1044,25 @@
       ${r.submission_type==='Sale'?'<p class="notice">Seller Commission Agreement: <strong>'+(r.seller_commission_agreed?'Agreed · '+(r.seller_commission_rate!=null?Number(r.seller_commission_rate)+'%':'Rate not recorded at submission'):'Not agreed')+'</strong>'+(r.seller_commission_agreed_at?' · '+esc(new Date(r.seller_commission_agreed_at).toLocaleString()):'')+'</p>':''}
       <div id="review-images" class="row"></div><form id="review-form">${area('Admin notes','admin_notes',r.admin_notes)}
       <p id="review-error" class="notice error" hidden></p><div class="formactions">
-        <button type="submit" class="primary" value="approve" ${isApproved?'disabled':''}>Approve & publish</button>
-        <button type="submit" value="reject" ${isApproved?'disabled':''}>Reject</button>
-        <button type="submit" value="sold" ${!isApproved?'disabled':''}>${outcomeLabel}</button>
-        <button type="submit" value="inactive" ${!isApproved?'disabled':''}>Inactive</button>
+        <button type="submit" class="primary" value="approve" ${canApprove?'':'disabled'}>Approve & publish</button>
+        <button type="submit" value="reject" ${isLive||isTerminal?'disabled':''}>Reject</button>
+        <button type="submit" value="sold" ${!isLive?'disabled':''}>${outcomeLabel}</button>
+        <button type="submit" value="inactive" ${!isLive?'disabled':''}>Inactive</button>
         <button type="submit" value="delete" class="danger">Delete permanently</button>
       </div></form>`);
     $('correct-submission').onclick=()=>editRecord('Submissions',r);
+    let reviewPhotoUrls=[];
     for(const path of (r.photo_paths||[]).slice(0,3)){
       const {data}=await db.storage.from(cfg.pendingBucket).createSignedUrl(path,600);
-      if(data&&$('review-images')){const img=document.createElement('img');img.src=data.signedUrl;img.alt='Submission photo';img.style.cssText='width:110px;height:80px;object-fit:cover;border-radius:8px';$('review-images').append(img);}
+      if(data?.signedUrl)reviewPhotoUrls.push(data.signedUrl);
+    }
+    if(!reviewPhotoUrls.length&&r.status==='approved'){
+      const {data:publishedImages,error:imageError}=await db.from('property_images').select('image_url').eq('submission_id',r.submission_id).order('sort_order');
+      if(imageError)throw imageError;
+      reviewPhotoUrls=(publishedImages||[]).map(x=>x.image_url).filter(Boolean);
+    }
+    for(const url of reviewPhotoUrls){
+      if($('review-images')){const img=document.createElement('img');img.src=url;img.alt='Submission photo';img.style.cssText='width:110px;height:80px;object-fit:cover;border-radius:8px';$('review-images').append(img);}
     }
     $('review-form').onsubmit=async e=>{
       e.preventDefault();const action=e.submitter?.value,notes=new FormData(e.target).get('admin_notes');
@@ -737,10 +1074,11 @@
       e.target.querySelectorAll('button').forEach(b=>b.disabled=true);
       try{
         if(action==='delete'){
-          await deleteSubmissionAndListing(r);
-          modal.close();toast('Submission, listing, linked records and photos permanently deleted.');await adminPage();return;
+          const deletion=await deleteSubmissionAndListing(r);
+          modal.close();toast(deletion.cleanupFailed?'Submission and listing deleted. Some files remain in Unlinked Photos for cleanup.':'Submission, listing, linked records and photos permanently deleted.');await adminPage();return;
         }
-        if(action==='approve')await publish(r);
+        let approvedPropertyId=null;
+        if(action==='approve')approvedPropertyId=await publish(r);
         if(action==='sold'||action==='inactive'){
           const publicId='PM-'+r.submission_id.replaceAll('-','').slice(0,12).toUpperCase();
           const {data:property,error:findError}=await db.from('properties').select('id').eq('public_id',publicId).maybeSingle();
@@ -753,40 +1091,55 @@
         const nextStatus=action==='approve'?'approved':action==='reject'?'rejected':'approved';
         const {error:updateError}=await db.from('submissions').update({status:nextStatus,admin_notes:notes,reviewed_at:new Date().toISOString()}).eq('submission_id',r.submission_id);
         if(updateError)throw updateError;
+        if(action==='approve'){
+          const liveUpdate=await db.from('properties').update({approval_status:'approved',is_active:true,status:'Available',published_at:new Date().toISOString()}).eq('id',approvedPropertyId);
+          if(liveUpdate.error)throw liveUpdate.error;
+        }
         await log(action,'submissions',r.submission_id);modal.close();
-        toast(action==='sold'?'Listing marked '+outcomeLabel+'.':action==='inactive'?'Listing marked inactive.':'Review saved');
+        toast(action==='sold'?'Listing marked '+outcomeLabel+'.':action==='inactive'?'Listing marked inactive.':action==='approve'&&r._pendingPhotoCleanupFailed?'Listing published; check Unlinked Photos for pending originals.':'Review saved');
         await adminPage();
       }catch(err){$('review-error').hidden=false;$('review-error').textContent=error(err);$('review-form').querySelectorAll('button').forEach(b=>b.disabled=false);}
     };
   }
   async function publish(r){
+    if((r.photo_paths||[]).length>3)throw Error('This submission has more than 3 photos. Remove extra photos from Unlinked Photos before publishing.');
     const publicId='PM-'+r.submission_id.replaceAll('-','').slice(0,12).toUpperCase();
     let {data:p,error:e}=await db.from('properties').select('id,owner_contact_id').eq('public_id',publicId).maybeSingle();if(e)throw e;
-    if(!p){
-      const row={public_id:publicId,title:r.title,address:r.neighborhood,city:'Shahdadpur',type:r.category,purpose:r.submission_type,
-        price:Number(r.asking_price||0),area:r.area_value,area_unit:r.area_unit,status:'Available',is_active:true,
-        submission_type:r.submission_type,category:r.category,neighborhood:r.neighborhood,description:r.description,
-        price_mode:r.price_mode,bedrooms:r.bedrooms,bathrooms:r.bathrooms,approval_status:'draft'};
-      const result=await db.from('properties').insert(row).select('id,owner_contact_id').single();if(result.error)throw result.error;p=result.data;
-      for(const u of r.utilities||[]){const {error}=await db.from('property_features').insert({property_id:p.id,feature_name:u,feature_value:'Available'});if(error)throw error;}
-    }
+    const row={public_id:publicId,title:r.title,address:r.address||r.neighborhood,city:'Shahdadpur',type:r.category,purpose:r.submission_type,
+      price:Number(r.asking_price||0),area:r.area_value,area_unit:r.area_unit,status:'Available',is_active:true,
+      submission_type:r.submission_type,category:r.category,neighborhood:r.neighborhood,description:r.description,
+      price_mode:r.price_mode,bedrooms:r.bedrooms,bathrooms:r.bathrooms,approval_status:'draft'};
+    if(!p){const result=await db.from('properties').insert(row).select('id,owner_contact_id').single();if(result.error)throw result.error;p=result.data;}
+    else{const updated=await db.from('properties').update(row).eq('id',p.id);if(updated.error)throw updated.error;}
     if(!p.owner_contact_id){
-      const owner=await db.from('owners_contacts').insert({full_name:r.owner_name,phone:r.owner_phone,contact_role:['owner']}).select('owner_id').single();
-      if(owner.error)throw owner.error;
-      const linked=await db.from('properties').update({owner_contact_id:owner.data.owner_id}).eq('id',p.id);
-      if(linked.error)throw linked.error;
-      p.owner_contact_id=owner.data.owner_id;
+      const existingOwner=await db.from('owners_contacts').select('owner_id').eq('full_name',r.owner_name).eq('phone',r.owner_phone).limit(1).maybeSingle();
+      if(existingOwner.error)throw existingOwner.error;
+      let ownerId=existingOwner.data?.owner_id;
+      if(!ownerId){const owner=await db.from('owners_contacts').insert({full_name:r.owner_name,phone:r.owner_phone,contact_role:['owner']}).select('owner_id').single();if(owner.error)throw owner.error;ownerId=owner.data.owner_id;}
+      const linked=await db.from('properties').update({owner_contact_id:ownerId}).eq('id',p.id);
+      if(linked.error)throw linked.error;p.owner_contact_id=ownerId;
     }
-    for(const [i,path] of (r.photo_paths||[]).slice(0,3).entries()){
+    const utilities=[...new Set((r.utilities||[]).filter(x=>['Electricity','Gas','Water'].includes(x)))];
+    const removedFeatures=await db.from('property_features').delete().eq('property_id',p.id).in('feature_name',['Electricity','Gas','Water']);
+    if(removedFeatures.error)throw removedFeatures.error;
+    if(utilities.length){const inserted=await db.from('property_features').insert(utilities.map(name=>({property_id:p.id,feature_name:name,feature_value:'Available'})));if(inserted.error)throw inserted.error;}
+    const pendingPaths=(r.photo_paths||[]).slice();
+    for(const [i,path] of pendingPaths.entries()){
       const dest=p.id+'/'+path.split('/').pop();
       const download=await db.storage.from(cfg.pendingBucket).download(path);if(download.error)throw download.error;
       const upload=await db.storage.from(cfg.publicBucket).upload(dest,download.data,{upsert:true});if(upload.error)throw upload.error;
       const url=db.storage.from(cfg.publicBucket).getPublicUrl(dest).data.publicUrl;
       const existing=await db.from('property_images').select('image_id').eq('property_id',p.id).eq('object_path',dest).maybeSingle();if(existing.error)throw existing.error;
       if(!existing.data){const ins=await db.from('property_images').insert({property_id:p.id,submission_id:r.submission_id,object_path:dest,image_url:url,is_cover:i===0,sort_order:i});if(ins.error)throw ins.error;}
+      else if(i===0){const cover=await db.from('property_images').update({is_cover:true,sort_order:0}).eq('image_id',existing.data.image_id);if(cover.error)throw cover.error;}
     }
     const linkedVerifications=await db.from('verification_records').update({property_id:p.id}).eq('submission_id',r.submission_id);if(linkedVerifications.error)throw linkedVerifications.error;
-    const result=await db.from('properties').update({approval_status:'approved',published_at:new Date().toISOString()}).eq('id',p.id);if(result.error)throw result.error;
+    if(pendingPaths.length){
+      const clearPaths=await db.from('submissions').update({photo_paths:[]}).eq('submission_id',r.submission_id);if(clearPaths.error)throw clearPaths.error;
+      r.photo_paths=[];
+      const cleanup=await db.storage.from(cfg.pendingBucket).remove(pendingPaths);if(cleanup.error){r._pendingPhotoCleanupFailed=true;console.warn('Pending photo cleanup needs review:',cleanup.error);}
+    }
+    return p.id;
   }
   function info(page){
     const pages={
@@ -819,6 +1172,7 @@
           ['Documents Ki Hifazat','Verification ke liye diye gaye documents ko public listing ka hissa nahi banaya jata.'],
           ['Maloomat Ki Hifazat','PlotMark munasib ehtiyati iqdamat ke zariye di gayi maloomat ko ghair-mutaliqa rasai ya ghalat istemaal se bachane ki koshish karta hai. Internet par data transfer ya storage ki mukammal security ki guarantee nahi di ja sakti.'],
           ['Correction Ya Deletion Ki Darkhwast','Aap apni di hui maloomat mein correction ya deletion ki darkhwast PlotMark team ko bhej sakte hain. Darkhwast ka jaiza le kar munasib karwai ki jayegi; kuch records zaroori operational ya qanooni wajah se mehfooz rakhne par sakte hain.'],
+          ['Device Storage Aur Offline Access','PlotMark saved properties, app install preferences aur offline access ke liye public listing details aur property photos aapke browser ya device par locally store kar sakta hai. Yeh local public data PlotMark ko aapki personal activity ke taur par upload nahi hota. Aap browser ya app storage clear kar ke isay remove kar sakte hain.'],
           ['Policy Mein Tabdeeli','PlotMark zaroorat ke mutabiq is policy ko update kar sakta hai. Nayi policy isi page par publish ki jayegi.'],
           ['Aakhri Tareekh-e-Tajdeed','30 December 2026']
         ]
@@ -847,7 +1201,7 @@
       const message=encodeURIComponent('Assalam-o-Alaikum!\\n\\nMain PlotMark se rabta karna chahta/chahti hoon. Mujhe aapki property services ke baare mein maloomat chahiye.\\n\\nBarah-e-karam meri rehnumai farmayein.\\n\\nShukriya!\\nPlotMark');
       contactDetails='<section class="info-section"><h2>Contact Details</h2><div class="contact-panel">'+(wa?'<a class="primary info-contact-btn" href="https://wa.me/'+esc(wa)+'?text='+message+'" target="_blank" rel="noopener">WhatsApp Par Rabta Karein</a>':'')+(phone?'<p><strong>Phone:</strong> <a href="tel:'+esc(phone)+'">'+esc(phone)+'</a></p>':'')+(email?'<p><strong>Email:</strong> <a href="mailto:'+esc(email)+'">'+esc(email)+'</a></p>':'')+(!wa&&!phone&&!email?'<p class="subtle">Contact details filhal dastiyab nahi hain.</p>':'')+'</div></section>';
     }
-    app.innerHTML=header()+'<main class="container collection info-page"><a class="back-home" href="#home">← Home</a><div class="info-intro"><div class="eyebrow">PlotMark · Shahdadpur</div><h1 class="section-title">'+data.title+'</h1><p class="subtle">'+esc(data.intro)+'</p></div>'+sectionHtml+contactDetails+'</main>'+footer();
+    app.innerHTML=header()+'<main class="container collection info-page"><a class="back-home" href="#home">← Home</a><div class="info-intro"><div class="eyebrow">PlotMark · Shahdadpur</div><h1 class="section-title">'+data.title+'</h1><p class="subtle">'+esc(data.intro)+'</p></div>'+adBlock()+sectionHtml+contactDetails+'</main>'+footer();
     bindHeader();
   }
   async function route(){
@@ -855,43 +1209,67 @@
     if(modal.open)modal.close();
     if(window.PLOTMARK_ADMIN_PAGE){await adminRoute();return;}
     if(hash==='admin'){location.replace('https://plotmark-admin.pages.dev/login');return;}
-    if(location.pathname.replace(/\/$/,'')==='/admin-panel'){location.replace('https://admin.plotmark.pk/login');return;}
-    if(['about','contact','privacy','terms'].includes(hash)){await loadSettings().catch(()=>{});info(hash);return;}
+    if(location.pathname.replace(/\/$/,'')==='/admin-panel'){location.replace('https://plotmark-admin.pages.dev/login');return;}
+    if(['about','contact','privacy','terms'].includes(hash)){await Promise.all([loadSettings().catch(()=>{}),loadSponsored().catch(()=>{})]);info(hash);maybeShowInstallPrompt();return;}
     if(hash==='sale')filter.type='For sale';else if(hash==='rent')filter.type='For rent';else if(hash==='home'||hash==='sell')filter.type='All properties';
     if(hash.startsWith('property/')){
-      try{await Promise.all([loadListings(),loadSettings()]);}catch{}
-      if(seq===routeSeq)detail(decodeURIComponent(hash.slice(9)));return;
+      await Promise.all([
+        loadListings().catch(()=>{if(!restorePublicCatalogue())listings=[];}),
+        loadSettings().catch(()=>{}),
+        loadSponsored().catch(()=>{sponsored=null;})
+      ]);
+      if(seq===routeSeq){detail(decodeURIComponent(hash.slice(9)));maybeShowInstallPrompt();}return;
     }
     renderHome();
     if(hash==='sell')postForm();
     try{await loadSettings().catch(()=>{});if(seq===routeSeq)maybeShowInstallPrompt();await loadSponsored().catch(()=>{});await loadListings();if(seq===routeSeq)renderHome();}
     catch(e){
       if(seq!==routeSeq)return;
-      try{
-        const snapshot=await fetch('./catalogue.json').then(r=>r.json());
-        listings=Array.isArray(snapshot)?snapshot:[];
+      if(restorePublicCatalogue()){
         renderHome();
-        $('results').insertAdjacentHTML('afterbegin','<div class="notice">Live catalogue is currently unavailable. Showing the last published catalogue.</div>');
-      }catch{$('results').innerHTML='<div class="notice error">Marketplace data could not be loaded. Please try again.</div>';}
+        $('results').insertAdjacentHTML('afterbegin',offlineCatalogueNotice());
+      }else{
+        try{
+          const snapshot=await fetch('./catalogue.json').then(r=>r.json());
+          listings=Array.isArray(snapshot)?snapshot:[];
+          renderHome();
+          if(listings.length)$('results').insertAdjacentHTML('afterbegin','<div class="notice">Live catalogue is unavailable. Showing the static published catalogue.</div>');
+          else $('results').innerHTML='<div class="notice error">Live property listings could not be loaded. Please check your connection and try again.</div>';
+        }catch{$('results').innerHTML='<div class="notice error">Marketplace data could not be loaded. Please check your connection and try again.</div>';}
+      }
     }
   }
   function maybeShowInstallPrompt(){
-    if(installPromptShown||window.PLOTMARK_ADMIN_PAGE||settings.install_prompt_enabled===false)return;
+    if(installPromptShown||window.PLOTMARK_ADMIN_PAGE||settings.install_prompt_enabled===false||modal.open)return;
     if(localStorage.getItem('pm-installed')==='yes'||window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true)return;
     const snooze=Number(localStorage.getItem('pm-install-snooze-until')||0);if(Date.now()<snooze)return;
     const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
     if(!deferredInstallPrompt&&!ios)return;
     installPromptShown=true;
-    const instructions=ios?'Add PlotMark to your Home Screen for quick, app-like access. In Safari, tap Share, then “Add to Home Screen”.':'Install PlotMark for faster access and a full-screen app experience.';
-    openModal('Install PlotMark',`<p class="subtle">${esc(instructions)}</p><div class="formactions"><button class="primary" id="install-now">${deferredInstallPrompt?'Install PlotMark':'View install steps'}</button><button id="install-later">Maybe later</button></div>`);
-    $('install-later').onclick=()=>{localStorage.setItem('pm-install-snooze-until',String(Date.now()+7*24*60*60*1000));modal.close();};
+    const banner=document.createElement('section');
+    banner.className='install-banner';
+    banner.setAttribute('role','region');
+    banner.setAttribute('aria-label','Install PlotMark');
+    banner.innerHTML='<div><strong>Install PlotMark</strong><p>'+(ios?'Add PlotMark to your Home Screen for quick access.':'Install PlotMark for faster access and a full-screen app experience.')+'</p></div><div class="install-banner-actions"><button type="button" class="primary" id="install-now">'+(deferredInstallPrompt?'Install':'Install steps')+'</button><button type="button" class="secondary" id="install-later">Not now</button></div>';
+    const headerElement=app.querySelector('header');
+    if(headerElement)headerElement.insertAdjacentElement('afterend',banner);else app.prepend(banner);
+    const closeBanner=()=>{banner.remove();};
+    $('install-later').onclick=()=>{localStorage.setItem('pm-install-snooze-until',String(Date.now()+7*24*60*60*1000));closeBanner();};
     $('install-now').onclick=async()=>{
-      if(deferredInstallPrompt){const promptEvent=deferredInstallPrompt;deferredInstallPrompt=null;promptEvent.prompt();const choice=await promptEvent.userChoice;if(choice?.outcome==='accepted')localStorage.setItem('pm-installed','yes');modal.close();}
-      else{const message=ios?'In Safari, tap Share → Add to Home Screen → Add.':'Open your browser menu (⋮ or Share) and choose Install app or Add to Home Screen.';$('modal-content').querySelector('.subtle').textContent=message;$('install-now').textContent='Got it';$('install-now').onclick=()=>modal.close();}
+      if(deferredInstallPrompt){
+        const promptEvent=deferredInstallPrompt;deferredInstallPrompt=null;
+        promptEvent.prompt();const choice=await promptEvent.userChoice;
+        if(choice?.outcome==='accepted')localStorage.setItem('pm-installed','yes');
+        else localStorage.setItem('pm-install-snooze-until',String(Date.now()+7*24*60*60*1000));
+        closeBanner();
+      }else{
+        openModal('Install PlotMark','<p class="subtle">In Safari, tap Share → Add to Home Screen → Add.</p><div class="formactions"><button class="primary" id="install-steps-done">Got it</button></div>');
+        $('install-steps-done').onclick=()=>modal.close();
+      }
     };
   }
   window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstallPrompt=e;if(!installPromptShown)setTimeout(maybeShowInstallPrompt,450);});
-  window.addEventListener('appinstalled',()=>{localStorage.setItem('pm-installed','yes');deferredInstallPrompt=null;if(modal.open)modal.close();});
+  window.addEventListener('appinstalled',()=>{localStorage.setItem('pm-installed','yes');deferredInstallPrompt=null;app.querySelector('.install-banner')?.remove();if(modal.open)modal.close();});
   db.auth.onAuthStateChange((event)=>{
     if(event==='PASSWORD_RECOVERY'||(recoveryMode&&event==='SIGNED_IN')){
       recoveryMode=true;setTimeout(passwordRecovery,0);
