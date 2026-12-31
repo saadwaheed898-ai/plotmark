@@ -618,3 +618,72 @@ body{background:var(--pm-reference-bg);color:#172c27}
   .collection .sectionhead{align-items:flex-start;flex-direction:column}
   .collection .sectionhead>.field{max-width:145px}
 }
+
+/* Admin dashboard reference layout */
+.admin-header{display:block;background:#064b3e;color:#fff;border-bottom:1px solid #ffffff20}
+.admin-utilitybar{height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(18px,4vw,42px);border-bottom:1px solid #ffffff18}
+.admin-utilitybar button{width:44px;height:44px;border:1px solid #ffffff24;border-radius:12px;background:transparent;color:#fff;font-size:23px}
+.admin-utility-actions{display:flex;gap:12px}
+.admin-brandbar{min-height:88px;padding:12px clamp(18px,4vw,42px);gap:16px}
+.admin-brandbar .admin-back{font-size:30px;color:#fff;text-decoration:none;line-height:1}
+.admin-brandbar .brand{margin-right:auto}
+.admin-brandbar .brand strong{color:#fff!important}
+.admin-brandbar .brand small{color:#c0d5cc}
+.admin-brandbar #signout{border:0;background:transparent;color:#c5d8cf;font-size:14px;padding:10px 0;white-space:nowrap}
+.admin-page-heading{margin-bottom:20px}
+.admin-page-heading .eyebrow{font-size:12px;letter-spacing:1.2px}
+.admin-quick-actions button{border:1px solid #d7ddd9;background:#fff;color:#182b27;font-weight:650}
+.admin-quick-actions button.primary{background:#075341;border-color:#075341;color:#fff}
+.admin-stats-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+.admin-ad-stat{grid-column:1/-1}
+.admin-stat-card{min-height:108px;padding:18px 20px;border-radius:15px}
+.admin-stat-card>small{display:none}
+.admin-stat-trend{display:block!important;color:#287e62!important;font-size:12px!important}
+.admin-activity-strip{margin-bottom:30px;border-radius:15px}
+.admin-activity-strip>div{display:flex;align-items:baseline;gap:7px}
+.admin-activity-strip span{font-size:13px}
+.admin-section-heading{margin-bottom:15px}
+.admin-section-heading h3{font-size:19px}
+.admin-pending-card{display:grid;grid-template-columns:76px minmax(0,1fr) auto;align-items:center;gap:14px;padding:14px 16px;border:1px solid var(--pm-border);border-radius:15px;background:#fff;box-shadow:0 2px 8px #173b3408}
+.admin-pending-thumb{width:76px;height:76px;flex-basis:76px;border-radius:13px;overflow:hidden}
+.admin-pending-info{min-width:0}
+.admin-pending-info strong{font-size:14px}
+.admin-pending-info small{font-size:12px}
+.admin-pending-status{display:inline-flex;margin-bottom:6px;padding:6px 10px;border-radius:999px;background:#f0f2f3;color:#56615e;font-size:11px}
+.admin-pending-actions{display:flex;gap:8px;align-items:center}
+.admin-pending-actions button{min-height:42px;padding:9px 14px;border:1px solid #d7ddd9;border-radius:11px;background:#fff;color:#172b27;font-weight:650;white-space:nowrap}
+.admin-pending-actions button.primary{background:#075341;border-color:#075341;color:#fff}
+@media(max-width:760px){
+ .admin-utilitybar{height:64px;padding:0 16px}
+ .admin-brandbar{min-height:88px;padding:12px 16px;gap:12px}
+ .admin-brandbar .brand-symbol{width:42px;height:46px}
+ .admin-brandbar .brand strong{font-size:21px}
+ .admin-brandbar .brand small{font-size:10px}
+ .admin-brandbar #signout{font-size:12px}
+ .admin-layout{min-height:calc(100dvh - 152px)}
+ .adminmain{padding:22px 16px 34px}
+ .admin-page-heading{margin-bottom:18px}
+ .admin-page-heading h2{font-size:39px!important}
+ .admin-quick-actions{grid-template-columns:1.3fr 1fr auto;gap:7px}
+ .admin-quick-actions button{font-size:12px;padding:10px 8px}
+ .admin-stat-card{min-height:110px;padding:15px}
+ .admin-ad-stat{grid-column:1/-1}
+ .admin-activity-strip{grid-template-columns:repeat(2,minmax(0,1fr));padding:16px}
+ .admin-activity-strip>div{display:flex;align-items:baseline;gap:5px}
+ .admin-activity-strip strong{font-size:23px}
+ .admin-activity-strip span{font-size:12px}
+ .admin-pending-card{grid-template-columns:76px minmax(0,1fr) auto;gap:10px;padding:12px}
+ .admin-pending-thumb{display:block;width:76px;height:76px;flex-basis:76px}
+ .admin-pending-info strong{font-size:12px}
+ .admin-pending-info small{font-size:11px}
+ .admin-pending-actions{gap:6px}
+ .admin-pending-actions button{padding:8px 10px;min-height:40px;font-size:11px}
+}
+@media(max-width:420px){
+ .admin-pending-card{grid-template-columns:58px minmax(0,1fr);gap:9px}
+ .admin-pending-thumb{width:58px;height:62px;flex-basis:58px}
+ .admin-pending-actions{grid-column:2;justify-content:flex-start}
+ .admin-pending-actions button{padding:7px 9px;font-size:10px}
+ .admin-quick-actions{grid-template-columns:1fr 1fr}
+ .admin-quick-actions #admin-filter{grid-column:auto}
+}
