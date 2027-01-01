@@ -27,6 +27,80 @@
   const displayType=t=>({Sale:types[0],Rent:types[1]}[t]||t);
   function toast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,4000);}
   function error(e){return e?.message||String(e||'Please try again.');}
+  const languageKey='plotmark-language-v1';
+  let language=localStorage.getItem(languageKey)==='ur'?'ur':'en';
+  const translations={
+    'Shahdadpur ki property,':'شہدادپور کی پراپرٹی،',
+    'ab ek hi jagah!':'اب ایک ہی جگہ!',
+    'Apni property sale ya rent par dein, ya apne liye ghar, plot aur commercial property khareedein ya kiraye par lein. PlotMark ke saath property ka safar banayein asaan aur bharosaymand.':'اپنی پراپرٹی فروخت یا کرائے پر دیں، یا اپنے لیے گھر، پلاٹ اور کمرشل پراپرٹی خریدیں یا کرائے پر لیں۔ PlotMark کے ساتھ پراپرٹی کا سفر آسان اور قابلِ اعتماد بنائیں۔',
+    '✓ Har listing admin ki jaanch ke baad publish hoti hai':'✓ ہر لسٹنگ انتظامیہ کی جانچ کے بعد شائع ہوتی ہے',
+    '♙ Aapki zaati maloomat mehfooz rakhi jati hain':'♙ آپ کی ذاتی معلومات محفوظ رکھی جاتی ہیں',
+    'Property search':'پراپرٹی تلاش کریں','Explore the market':'مارکیٹ دیکھیں',
+    'All properties':'تمام پراپرٹیز','For sale':'فروخت کے لیے','For rent':'کرائے کے لیے',
+    'Area in Shahdadpur':'شہدادپور میں علاقہ','Property type':'پراپرٹی کی قسم','Property ID':'پراپرٹی آئی ڈی',
+    'Search':'تلاش کریں','Property collection':'پراپرٹیز کا مجموعہ','Explore properties':'پراپرٹیز دیکھیں',
+    'Sort by':'ترتیب دیں','Recent':'تازہ ترین','Price low to high':'کم قیمت پہلے','Price high to low':'زیادہ قیمت پہلے',
+    'All areas':'تمام علاقے','All types':'تمام اقسام','properties found':'پراپرٹیز ملیں',
+    'No properties found':'کوئی پراپرٹی نہیں ملی','Try another search or submit a property for review.':'دوبارہ تلاش کریں یا جائزے کے لیے پراپرٹی جمع کروائیں۔',
+    'Post property':'پراپرٹی درج کریں','Post Property':'پراپرٹی درج کریں','Sell':'فروخت','Rent':'کرایہ',
+    'View property details':'پراپرٹی کی تفصیلات دیکھیں','Previous':'پچھلا','Next':'اگلا',
+    'Contact Verified':'رابطہ تصدیق شدہ','Documents Verified':'دستاویزات تصدیق شدہ','Physical Visit':'موقع پر وزٹ',
+    'Beds':'بیڈ روم','Baths':'باتھ روم','Electricity':'بجلی','Gas':'گیس','Water':'پانی',
+    'Back to properties':'پراپرٹیز پر واپس جائیں','Property unavailable':'پراپرٹی دستیاب نہیں',
+    'This listing may no longer be active.':'ممکن ہے یہ لسٹنگ اب فعال نہ ہو۔','No photos available':'تصاویر دستیاب نہیں',
+    'Monthly rent':'ماہانہ کرایہ','Asking price':'مطالبہ کردہ قیمت','At a glance':'ایک نظر میں',
+    'Property overview':'پراپرٹی کا جائزہ','About this property':'اس پراپرٹی کے بارے میں',
+    'Property description':'پراپرٹی کی تفصیل','Reference':'حوالہ','Copy Property ID':'پراپرٹی آئی ڈی کاپی کریں',
+    'Interested in this property?':'کیا آپ اس پراپرٹی میں دلچسپی رکھتے ہیں؟','Get in touch':'رابطہ کریں',
+    'Contact PlotMark for the latest price, availability and further details. Your enquiry will include this property’s ID.':'تازہ ترین قیمت، دستیابی اور مزید تفصیلات کے لیے PlotMark سے رابطہ کریں۔ آپ کے پیغام میں اس پراپرٹی کی آئی ڈی شامل ہوگی۔',
+    'Contact on WhatsApp':'واٹس ایپ پر رابطہ کریں','Call PlotMark':'PlotMark کو کال کریں',
+    'Email PlotMark':'PlotMark کو ای میل کریں','Your personal contact details remain private.':'آپ کی ذاتی رابطہ معلومات خفیہ رکھی جاتی ہیں۔',
+    'Submit Property for Sale':'فروخت کے لیے پراپرٹی جمع کروائیں','Submit Property for Rent':'کرائے کے لیے پراپرٹی جمع کروائیں',
+    'Post a property':'پراپرٹی درج کریں','Submission type':'درخواست کی قسم','Category':'قسم',
+    'Property title':'پراپرٹی کا عنوان','Area / neighborhood':'علاقہ / محلہ','Private address':'نجی پتہ',
+    'Size':'رقبہ','Unit':'اکائی','Price display':'قیمت دکھانے کا طریقہ','Asking price (PKR)':'مطالبہ کردہ قیمت (روپے)',
+    'Bedrooms':'بیڈ رومز','Bathrooms':'باتھ رومز','Utilities':'سہولیات',
+    'Seller Commission Agreement':'فروخت کنندہ کا کمیشن معاہدہ',
+    'Description':'تفصیل','Owner / landlord contact name':'مالک / مکان مالک کا نام',
+    'Private phone':'ذاتی فون نمبر','Submitter role':'درخواست جمع کروانے والے کا کردار',
+    'Exact':'مقررہ قیمت','Negotiable':'قیمت قابلِ گفت و شنید','Contact for Price':'قیمت کے لیے رابطہ کریں',
+    'owner':'مالک','agent':'ایجنٹ','landlord':'مکان مالک',
+    'PlotMark Ke Baare Mein':'PlotMark کے بارے میں','PlotMark Se Rabta Karein':'PlotMark سے رابطہ کریں',
+    'Contact Details':'رابطے کی تفصیلات','WhatsApp Par Rabta Karein':'واٹس ایپ پر رابطہ کریں',
+    'Kin Mamlaat Mein Rabta Kar Sakte Hain?':'کن معاملات میں رابطہ کر سکتے ہیں؟',
+    'Hamara Paigham':'ہمارا پیغام','About':'تعارف','Contact':'رابطہ','Privacy':'رازداری','Terms':'شرائط',
+    'Share PlotMark App':'PlotMark ایپ شیئر کریں','© PlotMark · Shahdadpur':'© PlotMark · شہدادپور',
+    'Install PlotMark':'PlotMark انسٹال کریں','Install':'انسٹال کریں','Install steps':'انسٹال کرنے کا طریقہ',
+    'Not now':'ابھی نہیں','Got it':'ٹھیک ہے','Close':'بند کریں',
+    'Your submission will be reviewed before it appears':'آپ کی درخواست شائع ہونے سے پہلے اس کا جائزہ لیا جائے گا',
+    'Aapki bheji gayi property ki tafseelat pehle PlotMark ki team jaanchay gi. Manzoori ke baad hi yeh property public listing mein shamil ki jayegi.':'آپ کی بھیجی گئی پراپرٹی کی تفصیلات پہلے PlotMark کی ٹیم چیک کرے گی۔ منظوری کے بعد ہی یہ پراپرٹی لسٹنگ میں شامل کی جائے گی۔',
+    'Assalam-o-Alaikum!':'السلام علیکم!'
+  };
+  const translateText=value=>{
+    if(language!=='ur')return value;
+    let result=value;
+    for(const [source,target] of Object.entries(translations))result=result.split(source).join(target);
+    return result;
+  };
+  function translateTree(root){
+    if(language!=='ur')return;
+    const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+    const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
+    for(const node of nodes){const next=translateText(node.nodeValue);if(next!==node.nodeValue)node.nodeValue=next;}
+    root.querySelectorAll?.('input,textarea,select,button,a,[aria-label],[title]').forEach(el=>{
+      for(const attr of ['placeholder','aria-label','title'])if(el.hasAttribute(attr)){const v=el.getAttribute(attr),t=translateText(v);if(t!==v)el.setAttribute(attr,t);}
+    });
+  }
+  function applyLanguage(){
+    document.documentElement.lang=language==='ur'?'ur':'en';
+    document.documentElement.dir=language==='ur'?'rtl':'ltr';
+    document.body.classList.toggle('language-urdu',language==='ur');
+    translateTree(app);
+    const modalContent=document.getElementById('modal-content');if(modalContent)translateTree(modalContent);
+    const toggle=document.getElementById('language-toggle');if(toggle)toggle.textContent=language==='ur'?'English':'اردو';
+  }
+  const languageObserver=new MutationObserver(records=>{if(language!=='ur')return;for(const record of records){if(record.type==='childList')record.addedNodes.forEach(node=>{if(node.nodeType===Node.TEXT_NODE){const t=translateText(node.nodeValue);if(t!==node.nodeValue)node.nodeValue=t;}else if(node.nodeType===Node.ELEMENT_NODE)translateTree(node);});}});
+  languageObserver.observe(app,{childList:true,subtree:true});
   function header(admin=false){
     const home=window.PLOTMARK_ADMIN_PAGE?publicUrl:'/';
     if(admin)return `<header class="header admin-header">
@@ -35,7 +109,7 @@
     </header>`;
     return `<header class="header"><nav class="nav"><a class="brand" href="${home}">${logo}<span><strong>Plot<span style="color:#287e6c">Mark</span></strong><small>Shahdadpur property marketplace</small></span></a>
       <div class="navlinks"><button type="button" class="primary nav-cta" data-nav="sell">Sell</button><button type="button" class="primary nav-cta" data-nav="rent">Rent</button></div>
-      <div class="public-actions"><button class="primary" id="post">Post Property</button></div></nav></header>`;
+      <div class="public-actions"><button type="button" class="language-toggle" id="language-toggle" aria-label="Change language">'+ (language==='ur'?'English':'اردو') +'</button><button class="primary" id="post">Post Property</button></div></nav></header>`;
   }
   function footer(){return `<footer class="footer"><div class="container footer-inner"><div class="footer-top"><span>© PlotMark · Shahdadpur</span></div><div class="footer-links"><button type="button" id="share-app" class="share-footer">↗ Share PlotMark App</button><a href="#about">About</a><a href="#contact">Contact</a><a href="#privacy">Privacy</a><a href="#terms">Terms</a></div></div></footer>`;}
   async function shareApp(){
@@ -50,7 +124,7 @@
       else prompt('',publicUrl);
     }catch(e){if(e?.name!=='AbortError')toast('Unable to share app URL.');}
   }
-  function bindHeader(){if($('admin-top-menu'))$('admin-top-menu').onclick=()=>{$('admin-more-panel').hidden=!$('admin-more-panel').hidden;};if($('admin-notifications'))$('admin-notifications').onclick=()=>{adminSection='Submissions';adminPage();};if($('admin-profile'))$('admin-profile').onclick=()=>{const panel=$('admin-more-panel');if(panel)panel.hidden=!panel.hidden;};if($('post'))$('post').onclick=()=>postForm(types[0]);if($('share-app'))$('share-app').onclick=shareApp;document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{const action=b.dataset.nav;if(action==='sell')postForm(types[0]);else if(action==='rent')postForm(types[1]);else if(action==='buy')showBuyContact();});if($('signout'))$('signout').onclick=async()=>{await db.auth.signOut();adminUser=null;route();};}
+  function bindHeader(){if($('admin-top-menu'))$('admin-top-menu').onclick=()=>{$('admin-more-panel').hidden=!$('admin-more-panel').hidden;};if($('admin-notifications'))$('admin-notifications').onclick=()=>{adminSection='Submissions';adminPage();};if($('admin-profile'))$('admin-profile').onclick=()=>{const panel=$('admin-more-panel');if(panel)panel.hidden=!panel.hidden;};if($('language-toggle'))$('language-toggle').onclick=()=>{language=language==='ur'?'en':'ur';localStorage.setItem(languageKey,language);location.reload();};if($('post'))$('post').onclick=()=>postForm(types[0]);if($('share-app'))$('share-app').onclick=shareApp;document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{const action=b.dataset.nav;if(action==='sell')postForm(types[0]);else if(action==='rent')postForm(types[1]);else if(action==='buy')showBuyContact();});if($('signout'))$('signout').onclick=async()=>{await db.auth.signOut();adminUser=null;route();};}
   function showBuyContact(){
     const phone=String(settings.contact_phone||'').trim(),email=String(settings.contact_email||'').trim(),wa=String(settings.whatsapp_number||'').replace(/\D/g,'');
     const message=encodeURIComponent('Assalam-o-Alaikum, I am interested in buying a property in Shahdadpur. Please guide me.');
@@ -223,7 +297,7 @@
         ${select('Sort by','sort',['Recent','Price low to high','Price high to low'],filter.sort)}
       </div><div id="results"></div></section>
     </div>`+footer();
-    bindHeader();
+    bindHeader();applyLanguage();
     document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{filter.type=b.dataset.tab;filter.category='';listingPage=1;renderHome();});
     $('search').onsubmit=e=>{
       e.preventDefault();const f=new FormData(e.target);
@@ -287,7 +361,7 @@
       (settings.contact_phone?'<a class="detail-contact-link" href="tel:'+esc(settings.contact_phone)+'">Call PlotMark · '+esc(settings.contact_phone)+'</a>':'')+
       (settings.contact_email?'<a class="detail-contact-link" href="mailto:'+esc(settings.contact_email)+'">Email PlotMark</a>':'')+
       '<p class="detail-privacy">Your personal contact details remain private.</p></aside></div></main>'+footer();
-    bindHeader();
+    bindHeader();applyLanguage();
     $('wa').onclick=()=>whatsapp(p);
     $('copy-property-id').onclick=async()=>{try{await navigator.clipboard.writeText(p.public_id||'');toast('Property ID copied');}catch{toast('Copy is not available in this browser.');}};
     if(images.length){
@@ -1211,7 +1285,7 @@
       contactDetails='<section class="info-section"><h2>Contact Details</h2><div class="contact-panel">'+(wa?'<a class="primary info-contact-btn" href="https://wa.me/'+esc(wa)+'?text='+message+'" target="_blank" rel="noopener">WhatsApp Par Rabta Karein</a>':'')+(phone?'<p><strong>Phone:</strong> <a href="tel:'+esc(phone)+'">'+esc(phone)+'</a></p>':'')+(email?'<p><strong>Email:</strong> <a href="mailto:'+esc(email)+'">'+esc(email)+'</a></p>':'')+(!wa&&!phone&&!email?'<p class="subtle">Contact details filhal dastiyab nahi hain.</p>':'')+'</div></section>';
     }
     app.innerHTML=header()+'<main class="container collection info-page"><a class="back-home" href="#home">← Home</a><div class="info-intro"><div class="eyebrow">PlotMark · Shahdadpur</div><h1 class="section-title">'+data.title+'</h1><p class="subtle">'+esc(data.intro)+'</p></div>'+adBlock()+sectionHtml+contactDetails+'</main>'+footer();
-    bindHeader();
+    bindHeader();applyLanguage();
   }
   async function route(){
     const seq=++routeSeq;const hash=location.hash.slice(1)||'home';
@@ -1229,19 +1303,19 @@
       ]);
       if(seq===routeSeq){detail(decodeURIComponent(hash.slice(9)));maybeShowInstallPrompt();}return;
     }
-    renderHome();
+    renderHome();applyLanguage();
     if(hash==='sell')postForm();
-    try{await loadSettings().catch(()=>{});if(seq===routeSeq)maybeShowInstallPrompt();await loadSponsored().catch(()=>{});await loadListings();if(seq===routeSeq)renderHome();}
+    try{await loadSettings().catch(()=>{});if(seq===routeSeq)maybeShowInstallPrompt();await loadSponsored().catch(()=>{});await loadListings();if(seq===routeSeq){renderHome();applyLanguage();}}
     catch(e){
       if(seq!==routeSeq)return;
       if(restorePublicCatalogue()){
-        renderHome();
+        renderHome();applyLanguage();
         $('results').insertAdjacentHTML('afterbegin',offlineCatalogueNotice());
       }else{
         try{
           const snapshot=await fetch('./catalogue.json').then(r=>r.json());
           listings=Array.isArray(snapshot)?snapshot:[];
-          renderHome();
+          renderHome();applyLanguage();
           if(listings.length)$('results').insertAdjacentHTML('afterbegin','<div class="notice">Live catalogue is unavailable. Showing the static published catalogue.</div>');
           else $('results').innerHTML='<div class="notice error">Live property listings could not be loaded. Please check your connection and try again.</div>';
         }catch{$('results').innerHTML='<div class="notice error">Marketplace data could not be loaded. Please check your connection and try again.</div>';}
