@@ -1687,6 +1687,33 @@
     await log('delete','submissions_and_listing',r.submission_id);
     return {cleanupFailed};
   }
+  function reviewPaymentTermsHtml(r){
+    const plan=paymentTerms(r);
+    if(!plan)return '';
+    const amount=(label,value)=>value!==null&&value!==undefined&&value!==''?'<div class="payment-review-row"><span>'+esc(label)+'</span><strong>Rs. '+money(value)+'</strong></div>':'';
+    if(plan.method==='Installments'){
+      const months=Number(plan.installment_months)||0;
+      return '<section class="notice payment-review"><strong>Sale installment payment plan</strong><div class="payment-review-grid">'+
+        amount('Cash price',plan.cash_price??r.asking_price)+
+        amount('Booking / down payment',plan.booking_amount)+
+        amount('Monthly installment',plan.monthly_installment)+
+        (months?'<div class="payment-review-row"><span>Installment duration</span><strong>'+months+' months</strong></div>':'')+
+        amount('Quarterly installment',plan.quarterly_installment)+
+        amount('Semi-annual installment',plan.semi_annual_installment)+
+        amount('Possession payment',plan.possession_payment)+
+        amount('Total installment price',plan.total_installment_price)+
+        '</div>'+(plan.notes?'<p class="payment-review-notes">'+esc(plan.notes)+'</p>':'')+'</section>';
+    }
+    if(plan.method==='RentAdvance'){
+      return '<section class="notice payment-review"><strong>Rent advance details</strong><div class="payment-review-grid">'+
+        amount('Monthly rent',r.asking_price)+
+        amount('Advance amount',plan.advance_amount)+
+        (plan.advance_months?'<div class="payment-review-row"><span>Advance months</span><strong>'+esc(plan.advance_months)+'</strong></div>':'')+
+        amount('Security deposit',plan.security_deposit)+
+        '</div></section>';
+    }
+    return '<section class="notice payment-review"><strong>Payment details</strong><p>'+esc(JSON.stringify(plan))+'</p></section>';
+  }
   async function review(r){
     const listingState=r._listingState||'Not published';
     const isLive=listingState==='Live';
@@ -1696,6 +1723,7 @@
     openModal('Review submission',`<p class="eyebrow">${esc(r.submission_code)}</p><h3>${esc(r.title)}</h3>
       <p class="subtle">${esc(displayType(r.submission_type))} · ${esc(r.category)} · ${esc(r.neighborhood)}</p><p><button type="button" class="secondary" id="correct-submission">Correct listing details</button></p>
       <p class="notice">${esc(r.area_value)} ${esc(r.area_unit)} · ${esc(r.price_mode)} · Rs. ${money(r.asking_price)}</p>
+      ${reviewPaymentTermsHtml(r)}
       <p>${esc(r.description)}</p><p class="notice">Private contact · ${esc(r.owner_name)} · ${esc(r.owner_phone)}<br>${esc(r.address)}</p>
       ${r.submission_type==='Sale'?'<p class="notice">Seller Commission Agreement: <strong>'+(r.seller_commission_agreed?'Agreed · '+(r.seller_commission_rate!=null?Number(r.seller_commission_rate)+'%':'Rate not recorded at submission'):'Not agreed')+'</strong>'+(r.seller_commission_agreed_at?' · '+esc(new Date(r.seller_commission_agreed_at).toLocaleString()):'')+'</p>':''}
       <div id="review-images" class="row"></div><form id="review-form">${area('Admin notes','admin_notes',r.admin_notes)}
