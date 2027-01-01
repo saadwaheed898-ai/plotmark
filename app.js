@@ -362,6 +362,18 @@
     "You are offline. Showing up to 200 of the most recently saved public listings from ":"آپ آف لائن ہیں۔ حال ہی میں محفوظ کی گئی زیادہ سے زیادہ 200 عوامی پراپرٹیز دکھائی جا رہی ہیں، تاریخ: ",
     ". Prices and availability may have changed; contact PlotMark to confirm.":"۔ قیمت اور دستیابی تبدیل ہو سکتی ہے؛ تصدیق کے لیے PlotMark سے رابطہ کریں۔"
   });
+  Object.assign(translations,{
+    "Description cannot exceed 3,000 characters.":"تفصیل 3,000 حروف سے زیادہ نہیں ہونی چاہیے۔",
+    "Owner / landlord name must be between 2 and 120 characters.":"مالک یا مکان مالک کا نام 2 سے 120 حروف کے درمیان ہونا چاہیے۔",
+    "Owner / landlord ka valid phone number enter karein.":"مالک یا مکان مالک کا درست فون نمبر درج کریں۔",
+    "Please select a valid submitter role.":"براہِ کرم درخواست گزار کا درست کردار منتخب کریں۔",
+    "Bedrooms are only allowed for House, Flat or Residential properties.":"بیڈ رومز کی تفصیل صرف مکان، فلیٹ یا رہائشی پراپرٹی کے لیے درج کی جا سکتی ہے۔",
+    "Bathrooms are not allowed for Plot properties.":"پلاٹ کی پراپرٹی کے لیے باتھ رومز کی تفصیل درج نہیں کی جا سکتی۔",
+    "Please select valid utility options.":"براہِ کرم درست سہولیات منتخب کریں۔",
+    "Property Sale submit karne ke liye Seller Commission Agreement par razamandi dena zaroori hai.":"فروخت کے لیے پراپرٹی جمع کروانے کی خاطر فروخت کنندہ کے کمیشن معاہدے سے اتفاق کرنا ضروری ہے۔",
+    "Please select at most 3 photos.":"براہِ کرم زیادہ سے زیادہ 3 تصاویر منتخب کریں۔",
+    "Choose JPEG, PNG or WebP photos up to 10 MB each.":"براہِ کرم JPEG، PNG یا WebP فارمیٹ کی تصاویر منتخب کریں۔ ہر تصویر کا سائز 10 ایم بی تک ہو سکتا ہے۔"
+  });
   const translateText=value=>{
     let result=value;
     const dictionary=language==='en'?englishTranslations:translations;
@@ -419,7 +431,7 @@
   function bindHeader(){if($('admin-top-menu'))$('admin-top-menu').onclick=()=>{$('admin-more-panel').hidden=!$('admin-more-panel').hidden;};if($('admin-notifications'))$('admin-notifications').onclick=()=>{adminSection='Submissions';adminPage();};if($('admin-profile'))$('admin-profile').onclick=()=>{const panel=$('admin-more-panel');if(panel)panel.hidden=!panel.hidden;};if($('language-toggle'))$('language-toggle').onclick=()=>{language=language==='en'?'ur':'en';localStorage.setItem(languageKey,language);location.reload();};if($('post'))$('post').onclick=()=>postForm(types[0]);if($('share-app'))$('share-app').onclick=shareApp;document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{const action=b.dataset.nav;if(action==='sell')postForm(types[0]);else if(action==='rent')postForm(types[1]);else if(action==='buy')showBuyContact();});if($('signout'))$('signout').onclick=async()=>{await db.auth.signOut();adminUser=null;route();};}
   function showBuyContact(){
     const phone=String(settings.contact_phone||'').trim(),email=String(settings.contact_email||'').trim(),wa=String(settings.whatsapp_number||'').replace(/\D/g,'');
-    const message=encodeURIComponent('Assalam-o-Alaikum, I am interested in buying a property in Shahdadpur. Please guide me.');
+    const message=encodeURIComponent(language==='ur'?'السلام علیکم، مجھے شہدادپور میں پراپرٹی خریدنے میں دلچسپی ہے۔ براہِ کرم میری رہنمائی فرمائیں۔':'Assalam-o-Alaikum, I am interested in buying a property in Shahdadpur. Please guide me.');
     const contact=wa?'<a class="primary" style="display:inline-block;text-decoration:none;padding:12px 16px;border-radius:10px" href="https://wa.me/'+esc(wa)+'?text='+message+'" target="_blank" rel="noopener">Contact on WhatsApp</a>':'<p class="notice">WhatsApp contact is not available yet. Please use the contact details below.</p>';
     openModal('Buy a property',`<p class="subtle">Looking to buy in Shahdadpur? Contact PlotMark and our team will help you find suitable properties.</p><div style="display:grid;gap:12px;margin-top:16px">${contact}${phone?'<p><strong>Phone:</strong> '+esc(phone)+'</p>':''}${email?'<p><strong>Email:</strong> <a href="mailto:'+esc(email)+'">'+esc(email)+'</a></p>':''}${!phone&&!email&&!wa?'<p class="notice">PlotMark contact details are being configured. Please check back shortly.</p>':''}</div>`);
   }
@@ -633,7 +645,7 @@
   function whatsapp(p){
     const num=String(settings.whatsapp_number||'').replace(/\D/g,'');
     if(!num){toast('WhatsApp number has not been configured yet.');return;}
-    const msg='Assalam-o-Alaikum!\n\nMain PlotMark par listed ek property mein dilchaspi rakhta/rakhti hoon.\n\nProperty ID: '+(p.public_id||p.id)+'\n\nBarah-e-karam is property ki mazeed tafseel, price aur availability ke baare mein maloomat dein.\n\nShukriya!\nPlotMark';
+    const msg=language==='ur'?'السلام علیکم!\n\nمجھے PlotMark پر درج ایک پراپرٹی میں دلچسپی ہے۔\n\nپراپرٹی شناختی نمبر: '+(p.public_id||p.id)+'\n\nبراہِ کرم اس پراپرٹی کی مزید تفصیلات، قیمت اور دستیابی کے بارے میں رہنمائی فرمائیں۔\n\nشکریہ!\nPlotMark':'Assalam-o-Alaikum!\n\nMain PlotMark par listed ek property mein dilchaspi rakhta/rakhti hoon.\n\nProperty ID: '+(p.public_id||p.id)+'\n\nBarah-e-karam is property ki mazeed tafseel, price aur availability ke baare mein maloomat dein.\n\nShukriya!\nPlotMark';
     window.open('https://wa.me/'+num+'?text='+encodeURIComponent(msg),'_blank','noopener');
   }
   function detail(id){
