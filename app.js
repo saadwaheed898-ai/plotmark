@@ -29,8 +29,8 @@
   function error(e){return e?.message||String(e||'Please try again.');}
   const languageKey='plotmark-language-v1';
   const requestedLanguage=new URLSearchParams(location.search).get('lang');
-  let language=requestedLanguage==='ur'?'ur':localStorage.getItem(languageKey)==='ur'?'ur':'en';
-  if(requestedLanguage==='ur')localStorage.setItem(languageKey,'ur');else if(requestedLanguage==='roman'||localStorage.getItem(languageKey)==='roman')localStorage.setItem(languageKey,'en');
+  let language=requestedLanguage==='ur'?'ur':requestedLanguage==='en'?'en':localStorage.getItem(languageKey)==='ur'?'ur':'en';
+  if(requestedLanguage==='ur'||requestedLanguage==='en')localStorage.setItem(languageKey,requestedLanguage);else if(localStorage.getItem(languageKey)!=='ur')localStorage.setItem(languageKey,'en');
   const englishTranslations={
     'Shahdadpur ki property,':'Property in Shahdadpur,', 'ab ek hi jagah!':'all in one place!',
     'Apni property sale ya rent par dein, ya apne liye ghar, plot aur commercial property khareedein ya kiraye par lein. PlotMark ke saath property ka safar banayein asaan aur bharosaymand.':'List your property for sale or rent, or find a house, plot or commercial property to buy or rent. Make your property journey easier and more reliable with PlotMark.',
