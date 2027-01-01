@@ -25,6 +25,12 @@
   const defaultPolicy={seller:1,buyer:0,landlord:0,tenant:0};
   const dbType=t=>({'Property for Sale':'Sale','Property for Rent':'Rent','Property Sale':'Sale','Property Rent':'Rent','Sale':'Sale','Rent':'Rent'}[String(t||'').trim()]||t);
   const displayType=t=>({Sale:types[0],Rent:types[1]}[t]||t);
+  function photoPurposeLabel(p){
+    const rawCategory=String(p?.category||p?.type||'Property').trim();
+    const category=rawCategory?rawCategory.charAt(0).toUpperCase()+rawCategory.slice(1).toLowerCase():'Property';
+    const purpose=dbType(p?.submission_type||p?.purpose)==='Rent'?'Rent':'Sale';
+    return translateText(category+' for '+purpose);
+  }
   function toast(s){$('toast').textContent=typeof translateText==='function'?translateText(s):s;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,4000);}
   function error(e){return e?.message||String(e||'Please try again.');}
   const languageKey='plotmark-language-v1';
@@ -493,6 +499,10 @@
     'Shop in Hala Chok':'ہالا چوک میں دکان',
     'shop in hala chok':'ہالا چوک میں دکان'
   });
+  Object.assign(translations,{
+    'Plot for Sale':'فروخت کے لیے پلاٹ','House for Sale':'فروخت کے لیے گھر','Flat for Sale':'فروخت کے لیے فلیٹ','Shop for Sale':'فروخت کے لیے دکان','Office for Sale':'فروخت کے لیے دفتر','Residential for Sale':'فروخت کے لیے رہائشی پراپرٹی','Commercial for Sale':'فروخت کے لیے کمرشل پراپرٹی','Property for Sale':'فروخت کے لیے پراپرٹی',
+    'Plot for Rent':'کرائے کے لیے پلاٹ','House for Rent':'کرائے کے لیے گھر','Flat for Rent':'کرائے کے لیے فلیٹ','Shop for Rent':'کرائے کے لیے دکان','Office for Rent':'کرائے کے لیے دفتر','Residential for Rent':'کرائے کے لیے رہائشی پراپرٹی','Commercial for Rent':'کرائے کے لیے کمرشل پراپرٹی','Property for Rent':'کرائے کے لیے پراپرٹی'
+  });
   const translateText=value=>{
     let result=value;
     const dictionary=language==='en'?englishTranslations:translations;
@@ -751,7 +761,7 @@
     const totalPages=Math.max(1,Math.ceil(list.length/listingPageSize));
     listingPage=Math.min(listingPage,totalPages);
     const pageItems=list.slice((listingPage-1)*listingPageSize,listingPage*listingPageSize);
-    target.innerHTML='<div class="cards">'+pageItems.map(p=>'<article class="property"><a class="property-photo" href="#property/'+encodeURIComponent(p.id)+'">'+(p.images?.[0]?'<img src="'+esc(p.images[0])+'" alt="'+esc(p.title)+'" loading="lazy" decoding="async">':'<div class="placeholder">⌂</div>')+'<span class="photo-purpose-badge">'+esc(displayType(p.submission_type||p.purpose))+'</span><span class="photo-count">'+(p.images||[]).length+' photo'+((p.images||[]).length===1?'':'s')+'</span></a><div class="cardbody"><div class="card-tags"><div class="card-type-tags"><span class="pill">'+esc(displayType(p.submission_type||p.purpose))+'</span><span class="pill category-pill">'+esc(p.category||p.type||'Property')+'</span></div><div class="verification-badges">'+verificationBadges(p)+'</div></div><h3>'+esc(p.title)+'</h3><p class="subtle card-location">⌖ '+esc([p.neighborhood,p.city].filter(Boolean).join(', '))+'</p><div class="property-features">'+(p.area?'<span>📐 '+esc(p.area)+' '+esc(p.area_unit||'')+'</span>':'')+(isResidential(p)&&Number(p.bedrooms)>0?'<span>🛏️ '+esc(p.bedrooms)+' Beds</span>':'')+(canShowBathrooms(p)&&Number(p.bathrooms)>0?'<span>🚿 '+esc(p.bathrooms)+' Baths</span>':'')+utilityBadges(p)+'</div><div class="card-price-row"><div class="price">'+esc(price(p))+'</div></div>'+(pricePerSqFt(p)?'<p class="per-sqft">'+esc(pricePerSqFt(p))+'</p>':'')+'<a class="card-details-link" href="#property/'+encodeURIComponent(p.id)+'">View property details <span>→</span></a></div></article>').join('')+'</div>'+(totalPages>1?'<div class="listing-pagination"><span>Showing '+((listingPage-1)*listingPageSize+1)+'–'+Math.min(listingPage*listingPageSize,list.length)+' of '+list.length+' properties · Page '+listingPage+' of '+totalPages+'</span><div><button type="button" class="secondary" data-list-page="prev" '+(listingPage===1?'disabled':'')+'>Previous</button><button type="button" class="secondary" data-list-page="next" '+(listingPage===totalPages?'disabled':'')+'>Next</button></div></div>':'');
+    target.innerHTML='<div class="cards">'+pageItems.map(p=>'<article class="property"><a class="property-photo" href="#property/'+encodeURIComponent(p.id)+'">'+(p.images?.[0]?'<img src="'+esc(p.images[0])+'" alt="'+esc(p.title)+'" loading="lazy" decoding="async">':'<div class="placeholder">⌂</div>')+'<span class="photo-purpose-badge">'+esc(photoPurposeLabel(p))+'</span><span class="photo-count">'+(p.images||[]).length+' photo'+((p.images||[]).length===1?'':'s')+'</span></a><div class="cardbody"><div class="card-tags"><div class="verification-badges">'+verificationBadges(p)+'</div></div><h3>'+esc(p.title)+'</h3><p class="subtle card-location">⌖ '+esc([p.neighborhood,p.city].filter(Boolean).join(', '))+'</p><div class="property-features">'+(p.area?'<span>📐 '+esc(p.area)+' '+esc(p.area_unit||'')+'</span>':'')+(isResidential(p)&&Number(p.bedrooms)>0?'<span>🛏️ '+esc(p.bedrooms)+' Beds</span>':'')+(canShowBathrooms(p)&&Number(p.bathrooms)>0?'<span>🚿 '+esc(p.bathrooms)+' Baths</span>':'')+utilityBadges(p)+'</div><div class="card-price-row"><div class="price">'+esc(price(p))+'</div></div>'+(pricePerSqFt(p)?'<p class="per-sqft">'+esc(pricePerSqFt(p))+'</p>':'')+'<a class="card-details-link" href="#property/'+encodeURIComponent(p.id)+'">View property details <span>→</span></a></div></article>').join('')+'</div>'+(totalPages>1?'<div class="listing-pagination"><span>Showing '+((listingPage-1)*listingPageSize+1)+'–'+Math.min(listingPage*listingPageSize,list.length)+' of '+list.length+' properties · Page '+listingPage+' of '+totalPages+'</span><div><button type="button" class="secondary" data-list-page="prev" '+(listingPage===1?'disabled':'')+'>Previous</button><button type="button" class="secondary" data-list-page="next" '+(listingPage===totalPages?'disabled':'')+'>Next</button></div></div>':'');
     target.querySelectorAll('[data-list-page]').forEach(button=>button.onclick=()=>{listingPage=button.dataset.listPage==='prev'?Math.max(1,listingPage-1):Math.min(totalPages,listingPage+1);renderCards();});
     target.querySelectorAll('.property-photo img').forEach(img=>img.addEventListener('error',()=>{
       const placeholder=document.createElement('div');placeholder.className='placeholder';placeholder.textContent='⌂';img.replaceWith(placeholder);
