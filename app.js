@@ -1566,6 +1566,7 @@
       if(k==='status'&&section==='Properties')return select('Listing status',k,['Available','Sold','Leased','Inactive'],value||'Available');
       if(bools.includes(k))return select(k.replaceAll('_',' '),k,['true','false'],String(value===''?true:value));
       if(k==='setting_value'||k==='contact_role')return area(k.replaceAll('_',' '),k,value===''?'':JSON.stringify(value));
+      if(k==='payment_terms'){let formatted=value;try{formatted=typeof value==='string'?JSON.stringify(JSON.parse(value),null,2):JSON.stringify(value,null,2);}catch{}return area('Payment terms (JSON)',k,formatted||'');}
       if(enums[k]&&!(k==='status'||k==='category'||k==='verification_status'))return select(k.replaceAll('_',' '),k,enums[k],value);
       if(k==='status'&&section==='Advertisements')return select('Status',k,['scheduled','active','paused','completed'],value);
       if(k==='status'&&section==='Verification records')return select('Status',k,['pending','verified','rejected'],value);
@@ -1593,6 +1594,7 @@
           if(bools.includes(k))changes[k]=v==='true';
           else if(nums.includes(k))changes[k]=v===''?null:Number(v);
           else if(k==='setting_value'||k==='contact_role')changes[k]=JSON.parse(v||'null');
+          else if(k==='payment_terms'){const raw=String(v||'').trim();if(!raw)changes[k]=null;else{const parsed=JSON.parse(raw);if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw Error('Payment terms must be a valid JSON object.');changes[k]=JSON.stringify(parsed);}}
           else changes[k]=v===''?null:v;
         }
         const file=f.get('media_file');
@@ -1639,7 +1641,7 @@
         }
         if(section==='Submissions'&&row){
           const publicId='PM-'+row.submission_id.replaceAll('-','').slice(0,12).toUpperCase();
-          const mapped={};for(const [source,target] of [['title','title'],['category','category'],['neighborhood','neighborhood'],['address','address'],['area_value','area'],['area_unit','area_unit'],['asking_price','price'],['price_mode','price_mode'],['description','description'],['bedrooms','bedrooms'],['bathrooms','bathrooms'],['submission_type','submission_type']])if(Object.prototype.hasOwnProperty.call(changes,source))mapped[target]=changes[source];
+          const mapped={};for(const [source,target] of [['title','title'],['category','category'],['neighborhood','neighborhood'],['address','address'],['area_value','area'],['area_unit','area_unit'],['asking_price','price'],['price_mode','price_mode'],['description','description'],['bedrooms','bedrooms'],['bathrooms','bathrooms'],['submission_type','submission_type'],['payment_terms','payment_terms']])if(Object.prototype.hasOwnProperty.call(changes,source))mapped[target]=changes[source];
           if(Object.keys(mapped).length){const sync=await db.from('properties').update(mapped).eq('public_id',publicId);if(sync.error)throw sync.error;}
         }
         if(section==='Advertisements'){try{await refreshHomepageAd();}catch{toast('Advertisement saved, but homepage update failed.');}}
@@ -1687,6 +1689,33 @@
     await log('delete','submissions_and_listing',r.submission_id);
     return {cleanupFailed};
   }
+  function reviewPaymentTermsHtml(r){
+    const plan=paymentTerms(r);
+    if(!plan)return '';
+    const amount=(label,value)=>value!==null&&value!==undefined&&value!==''?'<div class="payment-review-row"><span>'+esc(label)+'</span><strong>Rs. '+money(value)+'</strong></div>':'';
+    if(plan.method==='Installments'){
+      const months=Number(plan.installment_months)||0;
+      return '<section class="notice payment-review"><strong>Sale installment payment plan</strong><div class="payment-review-grid">'+
+        amount('Cash price',plan.cash_price??r.asking_price)+
+        amount('Booking / down payment',plan.booking_amount)+
+        amount('Monthly installment',plan.monthly_installment)+
+        (months?'<div class="payment-review-row"><span>Installment duration</span><strong>'+months+' months</strong></div>':'')+
+        amount('Quarterly installment',plan.quarterly_installment)+
+        amount('Semi-annual installment',plan.semi_annual_installment)+
+        amount('Possession payment',plan.possession_payment)+
+        amount('Total installment price',plan.total_installment_price)+
+        '</div>'+(plan.notes?'<p class="payment-review-notes">'+esc(plan.notes)+'</p>':'')+'</section>';
+    }
+    if(plan.method==='RentAdvance'){
+      return '<section class="notice payment-review"><strong>Rent advance details</strong><div class="payment-review-grid">'+
+        amount('Monthly rent',r.asking_price)+
+        amount('Advance amount',plan.advance_amount)+
+        (plan.advance_months?'<div class="payment-review-row"><span>Advance months</span><strong>'+esc(plan.advance_months)+'</strong></div>':'')+
+        amount('Security deposit',plan.security_deposit)+
+        '</div></section>';
+    }
+    return '<section class="notice payment-review"><strong>Payment details</strong><p>'+esc(JSON.stringify(plan))+'</p></section>';
+  }
   async function review(r){
     const listingState=r._listingState||'Not published';
     const isLive=listingState==='Live';
@@ -1696,6 +1725,7 @@
     openModal('Review submission',`<p class="eyebrow">${esc(r.submission_code)}</p><h3>${esc(r.title)}</h3>
       <p class="subtle">${esc(displayType(r.submission_type))} · ${esc(r.category)} · ${esc(r.neighborhood)}</p><p><button type="button" class="secondary" id="correct-submission">Correct listing details</button></p>
       <p class="notice">${esc(r.area_value)} ${esc(r.area_unit)} · ${esc(r.price_mode)} · Rs. ${money(r.asking_price)}</p>
+      ${reviewPaymentTermsHtml(r)}
       <p>${esc(r.description)}</p><p class="notice">Private contact · ${esc(r.owner_name)} · ${esc(r.owner_phone)}<br>${esc(r.address)}</p>
       ${r.submission_type==='Sale'?'<p class="notice">Seller Commission Agreement: <strong>'+(r.seller_commission_agreed?'Agreed · '+(r.seller_commission_rate!=null?Number(r.seller_commission_rate)+'%':'Rate not recorded at submission'):'Not agreed')+'</strong>'+(r.seller_commission_agreed_at?' · '+esc(new Date(r.seller_commission_agreed_at).toLocaleString()):'')+'</p>':''}
       <div id="review-images" class="row"></div><form id="review-form">${area('Admin notes','admin_notes',r.admin_notes)}
