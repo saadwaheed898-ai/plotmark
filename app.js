@@ -1894,5 +1894,86 @@
     const seq=++routeSeq;const hash=location.hash.slice(1)||'home';
     if(modal.open)modal.close();
     if(window.PLOTMARK_ADMIN_PAGE){await adminRoute();return;}
-    // Public app intentionally has no Admin Panel route or redirect.
+    // The public app does not expose an Admin Panel route.
+    if(['about','contact','privacy','terms'].includes(hash)){await Promise.all([loadSettings().catch(()=>{}),loadSponsored().catch(()=>{})]);info(hash);maybeShowInstallPrompt();return;}
+    if(hash==='sale')filter.type='For sale';else if(hash==='rent')filter.type='For rent';else if(hash==='home'||hash==='sell')filter.type='All properties';
+    if(hash.startsWith('property/')){
+      await Promise.all([
+        loadListings().catch(()=>{if(!restorePublicCatalogue())listings=[];}),
+        loadSettings().catch(()=>{}),
+        loadSponsored().catch(()=>{sponsored=null;})
+      ]);
+      if(seq===routeSeq){detail(decodeURIComponent(hash.slice(9)));maybeShowInstallPrompt();}return;
+    }
+    renderHome();applyLanguage();
+    if(hash==='sell')postForm();
+    try{await loadSettings().catch(()=>{});if(seq===routeSeq)maybeShowInstallPrompt();await loadSponsored().catch(()=>{});await loadListings();if(seq===routeSeq){renderHome();applyLanguage();}}
+    catch(e){
+      if(seq!==routeSeq)return;
+      if(restorePublicCatalogue()){
+        renderHome();applyLanguage();
+        $('results').insertAdjacentHTML('afterbegin',offlineCatalogueNotice());
+      }else{
+        try{
+          const snapshot=await fetch('./catalogue.json').then(r=>r.json());
+          listings=Array.isArray(snapshot)?snapshot:[];
+          renderHome();applyLanguage();
+          if(listings.length)$('results').insertAdjacentHTML('afterbegin','<div class="notice">Live catalogue is unavailable. Showing the static published catalogue.</div>');
+          else $('results').innerHTML='<div class="notice error">Live property listings could not be loaded. Please check your connection and try again.</div>';
+        }catch{$('results').innerHTML='<div class="notice error">Marketplace data could not be loaded. Please check your connection and try again.</div>';}
+      }
+    }
+  }
+  function maybeShowInstallPrompt(){
+    if(installPromptShown||window.PLOTMARK_ADMIN_PAGE||settings.install_prompt_enabled===false||modal.open)return;
+    if(localStorage.getItem('pm-installed')==='yes'||window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true)return;
+    const snooze=Number(localStorage.getItem('pm-install-snooze-until')||0);if(Date.now()<snooze)return;
+    const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+    if(!deferredInstallPrompt&&!ios)return;
+    installPromptShown=true;
+    const banner=document.createElement('section');
+    banner.className='install-banner';
+    banner.setAttribute('role','region');
+    banner.setAttribute('aria-label','Install PlotMark');
+    banner.innerHTML='<div><strong>Install PlotMark</strong><p>'+(ios?'Add PlotMark to your Home Screen for quick access.':'Install PlotMark for faster access and a full-screen app experience.')+'</p></div><div class="install-banner-actions"><button type="button" class="primary" id="install-now">'+(deferredInstallPrompt?'Install':'Install steps')+'</button><button type="button" class="secondary" id="install-later">Not now</button></div>';
+    const headerElement=app.querySelector('header');
+    if(headerElement)headerElement.insertAdjacentElement('afterend',banner);else app.prepend(banner);
+    const closeBanner=()=>{banner.remove();};
+    $('install-later').onclick=()=>{localStorage.setItem('pm-install-snooze-until',String(Date.now()+7*24*60*60*1000));closeBanner();};
+    $('install-now').onclick=async()=>{
+      if(deferredInstallPrompt){
+        const promptEvent=deferredInstallPrompt;deferredInstallPrompt=null;
+        promptEvent.prompt();const choice=await promptEvent.userChoice;
+        if(choice?.outcome==='accepted')localStorage.setItem('pm-installed','yes');
+        else localStorage.setItem('pm-install-snooze-until',String(Date.now()+7*24*60*60*1000));
+        closeBanner();
+      }else{
+        openModal('Install PlotMark','<p class="subtle">In Safari, tap Share → Add to Home Screen → Add.</p><div class="formactions"><button class="primary" id="install-steps-done">Got it</button></div>');
+        $('install-steps-done').onclick=()=>modal.close();
+      }
+    };
+  }
+  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstallPrompt=e;if(!installPromptShown)setTimeout(maybeShowInstallPrompt,450);});
+  window.addEventListener('appinstalled',()=>{localStorage.setItem('pm-installed','yes');deferredInstallPrompt=null;app.querySelector('.install-banner')?.remove();if(modal.open)modal.close();});
+  db.auth.onAuthStateChange((event)=>{
+    if(event==='PASSWORD_RECOVERY'||(recoveryMode&&event==='SIGNED_IN')){
+      recoveryMode=true;setTimeout(passwordRecovery,0);
+    }
+  });
+  if(recoveryMode){
+    db.auth.getSession().then(({data})=>{
+      if(data?.session)setTimeout(passwordRecovery,0);
+    }).catch(()=>{});
+  }
+  window.addEventListener('focus',async()=>{
+    if(window.PLOTMARK_ADMIN_PAGE)return;
+    const before=JSON.stringify(settings.commission_policy||{});
+    await loadSettings().catch(()=>{});
+    const after=JSON.stringify(settings.commission_policy||{});
+    if(before!==after&&!modal.open&&['','home','sale','rent'].includes(location.hash.slice(1)))renderHome();
+  });
+  window.addEventListener('hashchange',route);
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+  route();
+})();
 
