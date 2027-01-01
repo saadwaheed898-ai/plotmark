@@ -759,3 +759,5 @@ html[lang="ur"] .footer-links{direction:rtl}
 .payment-plan-card-tag{display:inline-flex;align-items:center;padding:5px 9px;border-radius:7px;background:#e7f3e9;color:#17633b;font-size:10px;font-weight:750}
 html[lang="ur"] .payment-plan-item{text-align:right}
 @media(max-width:520px){.payment-plan-grid{grid-template-columns:1fr}.payment-plan-section{padding:16px}}
+
+.payment-review{margin:12px 0}.payment-review-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:12px}.payment-review-row{display:flex;flex-direction:column;gap:3px;padding:9px 10px;border:1px solid rgba(18,63,53,.12);border-radius:9px;background:rgba(255,255,255,.55)}.payment-review-row span{font-size:12px;color:var(--muted,#66736d)}.payment-review-row strong{font-size:14px;color:var(--ink,#173d34)}.payment-review-notes{margin:12px 0 0;white-space:pre-wrap}
