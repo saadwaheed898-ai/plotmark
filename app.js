@@ -74,6 +74,9 @@
     'Not now':'ابھی نہیں','Got it':'ٹھیک ہے','Close':'بند کریں',
     'Your submission will be reviewed before it appears':'آپ کی درخواست شائع ہونے سے پہلے اس کا جائزہ لیا جائے گا',
     'Aapki bheji gayi property ki tafseelat pehle PlotMark ki team jaanchay gi. Manzoori ke baad hi yeh property public listing mein shamil ki jayegi.':'آپ کی بھیجی گئی پراپرٹی کی تفصیلات پہلے PlotMark کی ٹیم چیک کرے گی۔ منظوری کے بعد ہی یہ پراپرٹی لسٹنگ میں شامل کی جائے گی۔',
+    'Property for Sale':'فروخت کے لیے پراپرٹی','Property for Rent':'کرائے کے لیے پراپرٹی',
+    'sq ft':'مربع فٹ','sq yd':'مربع گز','marla':'مرلہ','kanal':'کنال','acre':'ایکڑ',
+    'House':'مکان','Flat':'فلیٹ','Shop':'دکان','Office':'دفتر','Residential':'رہائشی','Commercial':'کمرشل',
     'Assalam-o-Alaikum!':'السلام علیکم!'
   };
   const translateText=value=>{
@@ -109,7 +112,7 @@
     </header>`;
     return `<header class="header"><nav class="nav"><a class="brand" href="${home}">${logo}<span><strong>Plot<span style="color:#287e6c">Mark</span></strong><small>Shahdadpur property marketplace</small></span></a>
       <div class="navlinks"><button type="button" class="primary nav-cta" data-nav="sell">Sell</button><button type="button" class="primary nav-cta" data-nav="rent">Rent</button></div>
-      <div class="public-actions"><button type="button" class="language-toggle" id="language-toggle" aria-label="Change language">'+ (language==='ur'?'English':'اردو') +'</button><button class="primary" id="post">Post Property</button></div></nav></header>`;
+      <div class="public-actions"><button type="button" class="language-toggle" id="language-toggle" aria-label="Change language">${language==='ur'?'English':'اردو'}</button><button class="primary" id="post">Post Property</button></div></nav></header>`;
   }
   function footer(){return `<footer class="footer"><div class="container footer-inner"><div class="footer-top"><span>© PlotMark · Shahdadpur</span></div><div class="footer-links"><button type="button" id="share-app" class="share-footer">↗ Share PlotMark App</button><a href="#about">About</a><a href="#contact">Contact</a><a href="#privacy">Privacy</a><a href="#terms">Terms</a></div></div></footer>`;}
   async function shareApp(){
@@ -133,7 +136,7 @@
   }
   function openModal(title,html){
     content.innerHTML=`<div class="modalhead"><h2>${esc(title)}</h2><button id="close-modal" aria-label="Close">✕</button></div>${html}`;
-    $('close-modal').onclick=()=>modal.close();if(!modal.open)modal.showModal();
+    $('close-modal').onclick=()=>modal.close();if(!modal.open)modal.showModal();if(typeof applyLanguage==='function')applyLanguage();
   }
   async function loadSettings(){
     const {data,error:settingsError}=await db.from('website_settings').select('setting_key,setting_value');
