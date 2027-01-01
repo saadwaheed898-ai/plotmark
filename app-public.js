@@ -626,6 +626,7 @@
   }
   const languageObserver=new MutationObserver(records=>{for(const record of records){if(record.type==='childList')record.addedNodes.forEach(node=>{if(node.nodeType===Node.TEXT_NODE){const t=translateText(node.nodeValue);if(t!==node.nodeValue)node.nodeValue=t;}else if(node.nodeType===Node.ELEMENT_NODE)translateTree(node);});}});
   languageObserver.observe(app,{childList:true,subtree:true});
+  function header(){return `<header class="header"><nav class="nav"><a class="brand" href="/">${logo}<span><strong>PlotMark</strong><small>Shahdadpur property marketplace</small></span></a><div class="navlinks"><button type="button" class="primary nav-cta" data-nav="sell">Sell</button><button type="button" class="primary nav-cta" data-nav="rent">Rent</button></div><div class="public-actions"><button type="button" class="language-toggle" id="language-toggle" aria-label="Change language">${language==='ur'?'English':'اردو'}</button><button class="primary" id="post">Post Property</button></div></nav></header>`;}
   function footer(){return `<footer class="footer"><div class="container footer-inner"><div class="footer-top"><span>© PlotMark · Shahdadpur</span></div><div class="footer-links"><button type="button" id="share-app" class="share-footer">↗ Share PlotMark App</button><a href="#about">About</a><a href="#contact">Contact</a><a href="#privacy">Privacy</a><a href="#terms">Terms</a></div></div></footer>`;}
   async function shareApp(){
     try{
