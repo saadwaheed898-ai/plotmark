@@ -638,6 +638,7 @@
       <div class="public-actions"><button type="button" class="language-toggle" id="language-toggle" aria-label="Change language">${language==='ur'?'English':'اردو'}</button><button class="primary" id="post">Post Property</button></div></nav></header>`;
   }
   function footer(){return `<footer class="footer"><div class="container footer-inner"><div class="footer-top"><span>© PlotMark · Shahdadpur</span></div><div class="footer-links"><button type="button" id="share-app" class="share-footer">↗ Share PlotMark App</button><a href="#about">About</a><a href="#contact">Contact</a><a href="#privacy">Privacy</a><a href="#terms">Terms</a></div></div></footer>`;}
+  function adminLoginHeader(){return `<header class="header admin-header"><nav class="nav admin-brandbar"><span class="brand">${logo}<span><strong>PlotMark</strong><small>Admin workspace</small></span></span></nav></header>`;}
   async function shareApp(){
     try{
       if(navigator.share){await navigator.share({url:publicUrl});return;}
@@ -957,7 +958,7 @@
       ${field('Bathrooms','bathrooms','number','','min="0"')}
       </div>
       <div class="full"><span class="eyebrow">Utilities</span><div class="row">${['Electricity','Gas','Water'].map(v=>`<label><input type="checkbox" name="utilities" value="${v}"> ${v}</label>`).join('')}</div></div>
-      <div class="full" id="seller-agreement-wrap" hidden><label class="row" style="align-items:flex-start;gap:10px"><input type="checkbox" name="seller_commission_agreed" value="yes" style="margin-top:4px"><span><strong>Seller Commission Agreement</strong><br>Main tasdeeq karta/karti hoon ke agar meri property PlotMark ke zariye sell hoti hai, to main PlotMark ko property ki final sale price ka <strong>${sellerCommissionRate}% commission</strong> ada karne par razamand hoon.</span></label></div>
+      <div class="full" id="seller-agreement-wrap" hidden><label class="row" style="align-items:flex-start;gap:10px"><input type="checkbox" name="seller_commission_agreed" value="yes" style="margin-top:4px"><span><strong>${language==='ur'?'فروخت کنندہ کا کمیشن معاہدہ':'Seller Commission Agreement'}</strong><br>${language==='ur'?'میں تصدیق کرتا/کرتی ہوں کہ اگر میری پراپرٹی پلاٹ مارک کے ذریعے فروخت ہوتی ہے تو میں پلاٹ مارک کو پراپرٹی کی حتمی قیمتِ فروخت کا':'Main tasdeeq karta/karti hoon ke agar meri property PlotMark ke zariye sell hoti hai, to main PlotMark ko property ki final sale price ka'} <strong>${language==='ur'?sellerCommissionRate+'٪ کمیشن':sellerCommissionRate+'% commission'}</strong> ${language==='ur'?'ادا کرنے پر رضامند ہوں۔':'ada karne par razamand hoon.'}</span></label></div>
       ${area('Description','description')}
       ${field('Owner / landlord contact name','owner_name','text','','required minlength="2" maxlength="120"')}
       ${field('Private phone','owner_phone','tel','','required minlength="7" maxlength="20" pattern="[0-9+() -]{7,20}"')}
@@ -1170,7 +1171,7 @@
     await adminPage();
   }
   function passwordRecovery(){
-    app.innerHTML=header(false)+`<main class="login"><div class="eyebrow">Secure account recovery</div><h2 style="margin:7px 0">Choose a new password</h2>
+    app.innerHTML=adminLoginHeader()+`<main class="login"><div class="eyebrow">Secure account recovery</div><h2 style="margin:7px 0">Choose a new password</h2>
       <p class="subtle">Set a new password for your PlotMark administrator account.</p><form id="recovery-form">
       ${field('New password','password','password','','required minlength="8" autocomplete="new-password"')}
       ${field('Confirm new password','confirm','password','','required minlength="8" autocomplete="new-password"')}
@@ -1188,7 +1189,7 @@
   }
   function login(err=''){
     if(window.PLOTMARK_ADMIN_PAGE)history.replaceState(null,'','/login');
-    app.innerHTML=header(false)+`<main class="login"><div class="eyebrow">PlotMark workspace</div><h2 style="margin:7px 0">Admin sign in</h2>
+    app.innerHTML=adminLoginHeader()+`<main class="login"><div class="eyebrow">PlotMark workspace</div><h2 style="margin:7px 0">Admin sign in</h2>
       <p class="subtle">Use your authorized PlotMark account.</p><form id="login-form">
       ${field('Email','email','email','','required autocomplete="username"')}
       ${field('Password','password','password','','required autocomplete="current-password"')}
