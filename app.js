@@ -852,6 +852,12 @@
     const labels={phone:'Contact Verified',documents:'Documents Verified',physical_visit:'Physical Visit'};
     return (p.verifications||[]).map(type=>'<span class="verification-badge">'+(type==='phone'?'☎':type==='documents'?'▤':'⌖')+' '+labels[type]+'</span>').join('');
   }
+  function paymentPlan(p){
+    const raw=p?.payment_terms;
+    if(!raw)return null;
+    try{const parsed=typeof raw==='string'?JSON.parse(raw):raw;return parsed&&parsed.method==='Installments'?parsed:null;}catch{return null;}
+  }
+  function formatPlanAmount(value){return value!==null&&value!==undefined&&value!==''?'PKR '+money(value):'—';}
   function whatsapp(p){
     const num=String(settings.whatsapp_number||'').replace(/\D/g,'');
     if(!num){toast('WhatsApp number has not been configured yet.');return;}
