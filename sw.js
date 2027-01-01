@@ -1,7 +1,7 @@
 const CACHE='plotmark-market-v11';
 const MEDIA_CACHE='plotmark-public-media-v1';
 const SUPABASE_HOST='rszxrndyjwghindqaghx.supabase.co';
-const SHELL=['./','./index.html','./style.css','./app-public.js','./config.js','./supabase.js','./hero.jpg','./manifest.webmanifest','./icon-192.png','./icon-512.png','./plotmark-symbol.svg','./plotmark-logo.svg','./catalogue.json'];
+const SHELL=['./','./index.html','./style.css','./app.js','./config.js','./supabase.js','./hero.jpg','./manifest.webmanifest','./icon-192.png','./icon-512.png','./plotmark-symbol.svg','./plotmark-logo.svg','./catalogue.json'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>(k.startsWith('plotmark-market-')&&k!==CACHE)||(k.startsWith('plotmark-public-media-')&&k!==MEDIA_CACHE)).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
