@@ -38,6 +38,8 @@
   let language=requestedLanguage==='ur'?'ur':requestedLanguage==='en'?'en':localStorage.getItem(languageKey)==='ur'?'ur':'en';
   if(requestedLanguage==='ur'||requestedLanguage==='en')localStorage.setItem(languageKey,requestedLanguage);else if(localStorage.getItem(languageKey)!=='ur')localStorage.setItem(languageKey,'en');
   const englishTranslations={
+    'Payment method':'Payment method','Cash':'Cash','Installments':'Installments','Payment Plan':'Payment Plan','Available on Installments':'Available on Installments','Booking / Down Payment':'Booking / Down Payment','Monthly Installment':'Monthly Installment','Installment Duration (Months)':'Installment Duration (Months)','Quarterly Installment':'Quarterly Installment','Semi-Annual Installment':'Semi-Annual Installment','Possession Payment':'Possession Payment','Additional Payment Plan Details':'Additional Payment Plan Details','Select how the seller is offering this property.':'Select how the seller is offering this property.','Add installment details so buyers can understand the payment schedule.':'Add installment details so buyers can understand the payment schedule.',
+
     'Shahdadpur ki property,':'Property in Shahdadpur,', 'ab ek hi jagah!':'all in one place!',
     'Apni property sale ya rent par dein, ya apne liye ghar, plot aur commercial property khareedein ya kiraye par lein. PlotMark ke saath property ka safar banayein asaan aur bharosaymand.':'List your property for sale or rent, or find a house, plot or commercial property to buy or rent. Make your property journey easier and more reliable with PlotMark.',
     '✓ Har listing admin ki jaanch ke baad publish hoti hai':'✓ Every listing is reviewed by our team before publication',
@@ -90,6 +92,8 @@
     'Shahdadpur':'Shahdadpur','shahdadpur':'Shahdadpur'
   });
   const translations={
+    'Payment method':'ادائیگی کا طریقہ','Cash':'نقد ادائیگی','Installments':'اقساط','Payment Plan':'ادائیگی کا منصوبہ','Available on Installments':'اقساط پر دستیاب','Booking / Down Payment':'بکنگ / ابتدائی ادائیگی','Monthly Installment':'ماہانہ قسط','Installment Duration (Months)':'اقساط کی مدت (مہینے)','Quarterly Installment':'تین ماہ بعد قسط','Semi-Annual Installment':'چھ ماہ بعد قسط','Possession Payment':'قبضے کے وقت ادائیگی','Additional Payment Plan Details':'ادائیگی کے منصوبے کی اضافی تفصیلات','Select how the seller is offering this property.':'منتخب کریں کہ فروخت کنندہ پراپرٹی کس طریقے سے فروخت کر رہا ہے۔','Add installment details so buyers can understand the payment schedule.':'اقساط کی تفصیلات درج کریں تاکہ خریدار ادائیگی کا شیڈول سمجھ سکیں۔',
+
     'Shahdadpur ki property,':'شہدادپور کی پراپرٹی،',
     'ab ek hi jagah!':'اب ایک ہی جگہ!',
     'Apni property sale ya rent par dein, ya apne liye ghar, plot aur commercial property khareedein ya kiraye par lein. PlotMark ke saath property ka safar banayein asaan aur bharosaymand.':'اپنی پراپرٹی فروخت یا کرائے پر دیں، یا اپنے لیے گھر، پلاٹ اور کمرشل پراپرٹی خریدیں یا کرائے پر لیں۔ PlotMark کے ساتھ پراپرٹی کا سفر آسان اور قابلِ اعتماد بنائیں۔',
