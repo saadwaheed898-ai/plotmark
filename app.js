@@ -324,7 +324,7 @@
     document.body.classList.toggle('language-roman',language==='roman');
     document.title='PlotMark | Shahdadpur Property Marketplace';
     document.querySelector('meta[name="application-name"]')?.setAttribute('content','PlotMark');
-    document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content',language==='ur'?'پلاٹ مارک':'PlotMark');
+    document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content','PlotMark');
     document.querySelector('meta[property="og:title"]')?.setAttribute('content','PlotMark | Shahdadpur Property Marketplace');
     const manifest=document.querySelector('link[rel="manifest"]');if(manifest){const m={id:'/',name:'PlotMark Properties — Shahdadpur',short_name:'PlotMark',description:language==='roman'?'Shahdadpur mein property ki khareed-o-farokht aur kiraye ka platform.':'Shahdadpur property sale and rent marketplace.',start_url:'/',scope:'/',display:'standalone',background_color:'#ffffff',theme_color:'#123f35',icons:[{src:'/icon-192.png',sizes:'192x192',type:'image/png',purpose:'any'},{src:'/icon-512.png',sizes:'512x512',type:'image/png',purpose:'any'},{src:'/plotmark-symbol.svg',sizes:'any',type:'image/svg+xml',purpose:'any'}]};manifest.href='data:application/manifest+json;charset=utf-8,'+encodeURIComponent(JSON.stringify(m));}
     const description=document.querySelector('meta[name="description"]');if(description)description.content=language==='roman'?'Shahdadpur mein farokht aur kiraye ke liye property dhoondein ya apni property jama karwayein.':'Browse property for sale and rent in Shahdadpur. Explore properties or submit a listing for review on PlotMark.';
