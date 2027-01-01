@@ -299,6 +299,69 @@
     'Platform Ka Maqsad':'پلیٹ فارم کا مقصد',
     'Buyers, Sellers, Tenants Aur Landlords Ki Zimmedari':'خریداروں، فروخت کنندگان، کرایہ داروں اور مکان مالکان کی ذمہ داریاں','Responsibilities of Buyers, Sellers, Tenants and Landlords':'خریداروں، فروخت کنندگان، کرایہ داروں اور مکان مالکان کی ذمہ داریاں','Listing Submit Karne Ki Sharaait':'لسٹنگ جمع کروانے کی شرائط','Review Aur Publication':'جائزہ اور اشاعت','Verification Indicators':'تصدیق کے اشاریے','Listing Ki Taza Maloomat':'لسٹنگ کی تازہ معلومات','Ghair-Munasib Istemaal':'غیر مناسب استعمال','Deals Aur Transactions':'معاملات اور لین دین','Sharaait Mein Tabdeeli':'شرائط میں تبدیلی','Aakhri Tareekh-e-Tajdeed':'آخری تاریخِ تجدید','Device Storage Aur Offline Access':'ڈیوائس میں محفوظ معلومات اور آف لائن رسائی','Policy Mein Tabdeeli':'پالیسی میں تبدیلی','Maloomat Ka Istemaal':'معلومات کا استعمال','Public Aur Private Maloomat':'عوامی اور نجی معلومات','Documents Ki Hifazat':'دستاویزات کا تحفظ','Maloomat Ki Hifazat':'معلومات کا تحفظ','Hamara Maqsad':'ہمارا مقصد','Hamara Trust System':'ہمارا اعتماد کا نظام','Hamari Commitment':'ہمارا عزم','Kin Mamlaat Mein Rabta Kar Sakte Hain?':'کن معاملات میں رابطہ کر سکتے ہیں؟','Hamara Paigham':'ہمارا پیغام','PlotMark Kaam Kaise Karta Hai?':'پلاٹ مارک کیسے کام کرتا ہے؟','PlotMark Kya Hai?':'پلاٹ مارک کیا ہے؟','Main tasdeeq karta/karti hoon ke agar meri property PlotMark ke zariye sell hoti hai, to main PlotMark ko property ki final sale price ka ':'میں تصدیق کرتا/کرتی ہوں کہ اگر میری پراپرٹی پلاٹ مارک کے ذریعے فروخت ہوتی ہے تو میں پلاٹ مارک کو پراپرٹی کی حتمی قیمتِ فروخت کا ',' commission ada karne par razamand hoon.':' کمیشن ادا کرنے پر رضامند ہوں۔','Seller Commission Agreement':'فروخت کنندہ کا کمیشن معاہدہ','Description':'تفصیل','Owner / landlord contact name':'مالک / مکان مالک کا نام','Private phone':'ذاتی فون نمبر','Submitter role':'درخواست جمع کروانے والے کا کردار','Photos (up to 3 · max 10 MB each · auto-compressed)':'تصاویر (زیادہ سے زیادہ 3، ہر تصویر 10 ایم بی تک، خودکار طور پر کم سائز کی جائیں گی)'
   });
+  Object.assign(translations,{
+    "Shahdadpur property marketplace":"شہدادپور کا پراپرٹی پلیٹ فارم",
+    "Sell":"فروخت کریں","Rent":"کرائے پر دیں","Post Property":"پراپرٹی درج کریں",
+    "Property search":"پراپرٹی تلاش کریں","Explore the market":"مارکیٹ دیکھیں",
+    "Property collection":"پراپرٹیز کی فہرست","Explore properties":"پراپرٹیز دیکھیں",
+    "All properties":"تمام پراپرٹیز","For sale":"فروخت کے لیے","For rent":"کرائے کے لیے",
+    "Area in Shahdadpur":"شہدادپور میں علاقہ","Property type":"پراپرٹی کی قسم","Property ID":"پراپرٹی شناختی نمبر",
+    "Property ID:":"پراپرٹی شناختی نمبر:","Enter property ID":"پراپرٹی شناختی نمبر درج کریں",
+    "Search":"تلاش کریں","Sort by":"ترتیب دیں","Recent":"تازہ ترین",
+    "Price low to high":"کم قیمت سے زیادہ قیمت","Price high to low":"زیادہ قیمت سے کم قیمت",
+    "All areas":"تمام علاقے","All types":"تمام اقسام","properties found":"پراپرٹیز ملیں",
+    "No properties found":"کوئی پراپرٹی نہیں ملی",
+    "Try another search or submit a property for review.":"دوبارہ تلاش کریں یا جائزے کے لیے اپنی پراپرٹی جمع کروائیں۔",
+    "Showing ":"دکھائی جا رہی ہیں "," of ":" میں سے "," properties · Page ":" پراپرٹیز · صفحہ ",
+    "Previous":"پچھلا","Next":"اگلا","Page ":"صفحہ ","Back to properties":"پراپرٹیز پر واپس جائیں",
+    "Property unavailable":"پراپرٹی دستیاب نہیں","This listing may no longer be active.":"ممکن ہے یہ پراپرٹی اب دستیاب نہ ہو۔",
+    "No photos available":"تصاویر دستیاب نہیں"," photos":" تصاویر"," photo":" تصویر",
+    "Beds":"بیڈ رومز","Baths":"باتھ رومز","Electricity":"بجلی","Gas":"گیس","Water":"پانی",
+    "Monthly rent":"ماہانہ کرایہ","Asking price":"مانگی گئی قیمت","At a glance":"مختصر جائزہ",
+    "Property overview":"پراپرٹی کا خلاصہ","About this property":"اس پراپرٹی کے بارے میں",
+    "Property description":"پراپرٹی کی تفصیل","Reference":"حوالہ","Copy Property ID":"پراپرٹی شناختی نمبر کاپی کریں",
+    "Interested in this property?":"کیا آپ اس پراپرٹی میں دلچسپی رکھتے ہیں؟","Get in touch":"رابطہ کریں",
+    "Contact PlotMark for the latest price, availability and further details. Your enquiry will include this property’s ID.":"تازہ ترین قیمت، دستیابی اور مزید تفصیلات کے لیے PlotMark سے رابطہ کریں۔ آپ کے پیغام میں اس پراپرٹی کا شناختی نمبر بھی شامل ہوگا۔",
+    "Contact on WhatsApp":"واٹس ایپ پر رابطہ کریں","Call PlotMark":"PlotMark کو فون کریں",
+    "Email PlotMark":"PlotMark کو ای میل کریں","Your personal contact details remain private.":"آپ کی ذاتی رابطے کی تفصیلات خفیہ رکھی جاتی ہیں۔",
+    "Property title":"پراپرٹی کا عنوان","Area / neighborhood":"علاقہ / محلہ","Private address":"نجی پتہ",
+    "Size":"رقبہ","Unit":"اکائی","Price display":"قیمت دکھانے کا طریقہ","Asking price (PKR)":"مانگی گئی قیمت (روپے)",
+    "Bedrooms":"بیڈ رومز","Bathrooms":"باتھ رومز","Utilities":"سہولیات",
+    "Seller Commission Agreement":"فروخت کنندہ کے کمیشن کا معاہدہ",
+    "Description":"تفصیل","Owner / landlord contact name":"مالک / مکان مالک کا نام",
+    "Private phone":"ذاتی فون نمبر","Submitter role":"درخواست گزار کا کردار",
+    "Exact":"مقررہ قیمت","Negotiable":"قیمت پر بات چیت ممکن","Contact for Price":"قیمت معلوم کرنے کے لیے رابطہ کریں",
+    "owner":"مالک","agent":"ایجنٹ","landlord":"مکان مالک",
+    "Photos (up to 3 · max 10 MB each · auto-compressed)":"تصاویر (زیادہ سے زیادہ 3، ہر تصویر 10 ایم بی تک، خودکار طور پر سائز کم ہوگا)",
+    "Submit for review":"جائزے کے لیے جمع کروائیں","Submit":"جمع کروائیں","Cancel":"منسوخ کریں",
+    "Please complete all required fields correctly.":"براہِ کرم تمام ضروری خانے درست طریقے سے پُر کریں۔",
+    "Please select Property for Sale or Property for Rent.":"براہِ کرم فروخت یا کرائے کے لیے پراپرٹی منتخب کریں۔",
+    "Selected property category is not supported for this listing type.":"منتخب کردہ پراپرٹی کی قسم اس لسٹنگ کے لیے دستیاب نہیں۔",
+    "Property title must be between 5 and 120 characters.":"پراپرٹی کا عنوان 5 سے 120 حروف کے درمیان ہونا چاہیے۔",
+    "Please enter a valid area / neighborhood (maximum 100 characters).":"براہِ کرم درست علاقہ یا محلہ درج کریں (زیادہ سے زیادہ 100 حروف)۔",
+    "Property size must be greater than zero.":"پراپرٹی کا رقبہ صفر سے زیادہ ہونا چاہیے۔",
+    "Please select a valid area unit.":"براہِ کرم رقبے کی درست اکائی منتخب کریں۔",
+    "Please select a valid price display option.":"براہِ کرم قیمت دکھانے کا درست طریقہ منتخب کریں۔",
+    "Enter a valid price, or select Contact for Price.":"درست قیمت درج کریں یا قیمت معلوم کرنے کے لیے رابطے کا انتخاب کریں۔",
+    "Property ID copied":"پراپرٹی شناختی نمبر کاپی ہو گیا",
+    "Copy is not available in this browser.":"اس براؤزر میں کاپی کرنے کی سہولت دستیاب نہیں۔",
+    "Contact PlotMark for more information about this property.":"اس پراپرٹی کے بارے میں مزید معلومات کے لیے PlotMark سے رابطہ کریں۔",
+    "Call PlotMark · ":"PlotMark کو فون کریں · ","Email PlotMark":"PlotMark کو ای میل کریں",
+    "App URL copied.":"ایپ کا لنک کاپی ہو گیا۔","Unable to share app URL.":"ایپ کا لنک شیئر نہیں ہو سکا۔",
+    "Add PlotMark to your Home Screen for quick access.":"فوری رسائی کے لیے PlotMark کو اپنی ہوم اسکرین پر شامل کریں۔",
+    "Install steps":"انسٹال کرنے کا طریقہ","Not now":"ابھی نہیں","Got it":"سمجھ گیا",
+    "Sponsored":"اشتہار","Featured":"نمایاں","No image":"تصویر موجود نہیں",
+    "Rs. ":"روپے "," / sq ft":" فی مربع فٹ",
+    "sq ft":"مربع فٹ","sq yd":"مربع گز","marla":"مرلہ","kanal":"کنال","acre":"ایکڑ",
+    "Property":"پراپرٹی","House":"مکان","Flat":"فلیٹ","Shop":"دکان","Office":"دفتر",
+    "Residential":"رہائشی","Commercial":"کمرشل","Plot":"پلاٹ",
+    "Contact Verified":"رابطہ تصدیق شدہ","Documents Verified":"دستاویزات تصدیق شدہ","Physical Visit":"موقع پر معائنہ",
+    "Live catalogue is unavailable. Showing the static published catalogue.":"تازہ فہرست دستیاب نہیں۔ پہلے سے محفوظ شدہ شائع شدہ فہرست دکھائی جا رہی ہے۔",
+    "Live property listings could not be loaded. Please check your connection and try again.":"پراپرٹی کی تازہ فہرست لوڈ نہیں ہو سکی۔ انٹرنیٹ کنکشن چیک کر کے دوبارہ کوشش کریں۔",
+    "Marketplace data could not be loaded. Please check your connection and try again.":"مارکیٹ کی معلومات لوڈ نہیں ہو سکیں۔ انٹرنیٹ کنکشن چیک کر کے دوبارہ کوشش کریں۔",
+    "You are offline. Showing up to 200 of the most recently saved public listings from ":"آپ آف لائن ہیں۔ حال ہی میں محفوظ کی گئی زیادہ سے زیادہ 200 عوامی پراپرٹیز دکھائی جا رہی ہیں، تاریخ: ",
+    ". Prices and availability may have changed; contact PlotMark to confirm.":"۔ قیمت اور دستیابی تبدیل ہو سکتی ہے؛ تصدیق کے لیے PlotMark سے رابطہ کریں۔"
+  });
   const translateText=value=>{
     let result=value;
     const dictionary=language==='en'?englishTranslations:translations;
@@ -495,12 +558,12 @@
       throw Error('Photo could not be compressed below 800 KB. Please choose a smaller photo.');
     }finally{cleanup();}
   }
-  function price(p){return p.price_mode==='Contact for Price'?'Contact for Price':`Rs. ${money(p.price)}${p.price_mode==='Negotiable'?' · Negotiable':''}`;}
+  function price(p){const currency=language==='ur'?'روپے ':'Rs. ';return p.price_mode==='Contact for Price'?'Contact for Price':`${currency}${money(p.price)}${p.price_mode==='Negotiable'?(language==='ur'?' · قیمت پر بات چیت ممکن':' · Negotiable'):''}`;}
   function pricePerSqFt(p){
     const unit=String(p.area_unit||'').trim().toLowerCase().replace(/\s+/g,' ');
     const size=Number(p.area),amount=Number(p.price);
     if(dbType(p.submission_type||p.purpose)!=='Sale'||unit!=='sq ft'||p.price_mode==='Contact for Price'||!Number.isFinite(size)||size<=0||!Number.isFinite(amount)||amount<=0)return '';
-    return `Rs. ${new Intl.NumberFormat('en-PK',{maximumFractionDigits:2}).format(amount/size)} / sq ft`;
+    return `${language==='ur'?'روپے ':'Rs. '}${new Intl.NumberFormat('en-PK',{maximumFractionDigits:2}).format(amount/size)} ${language==='ur'?'فی مربع فٹ':'/ sq ft'}`;
   }
   function renderHome(){
     const tabs=['All properties','For sale','For rent'];
