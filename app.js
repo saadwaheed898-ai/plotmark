@@ -39,6 +39,7 @@
   if(requestedLanguage==='ur'||requestedLanguage==='en')localStorage.setItem(languageKey,requestedLanguage);else if(localStorage.getItem(languageKey)!=='ur')localStorage.setItem(languageKey,'en');
   const englishTranslations={
     'Payment method':'Payment method','Cash':'Cash','Installments':'Installments','Payment Plan':'Payment Plan','Available on Installments':'Available on Installments',
+    'Cash Price':'Cash Price','Installments Payment Amount Plan':'Installments Payment Amount Plan','Monthly':'Monthly','Quarterly':'Quarterly','Semi-Annual':'Semi-Annual','Total Installment Price':'Total Installment Price',
     'Installments available':'Installments available','months':'months','Advance Amount':'Advance Amount','Advance Months':'Advance Months','Security Deposit (Optional)':'Security Deposit (Optional)','Rent Payment Details':'Rent Payment Details','Advance rent':'Advance rent','months advance':'months advance','Booking / Down Payment':'Booking / Down Payment','Monthly Installment':'Monthly Installment','Installment Duration (Months)':'Installment Duration (Months)','Quarterly Installment':'Quarterly Installment','Semi-Annual Installment':'Semi-Annual Installment','Possession Payment':'Possession Payment','Additional Payment Plan Details':'Additional Payment Plan Details','Select how the seller is offering this property.':'Select how the seller is offering this property.','Add installment details so buyers can understand the payment schedule.':'Add installment details so buyers can understand the payment schedule.',
 
     'Shahdadpur ki property,':'Property in Shahdadpur,', 'ab ek hi jagah!':'all in one place!',
@@ -94,6 +95,7 @@
   });
   const translations={
     'Payment method':'ادائیگی کا طریقہ','Cash':'نقد ادائیگی','Installments':'اقساط','Payment Plan':'ادائیگی کا منصوبہ','Available on Installments':'اقساط پر دستیاب',
+    'Cash Price':'نقد قیمت','Installments Payment Amount Plan':'اقساط کی ادائیگی کا منصوبہ','Monthly':'ماہانہ','Quarterly':'سہ ماہی','Semi-Annual':'ششماہی','Total Installment Price':'کل اقساطی قیمت',
     'Installments available':'اقساط دستیاب ہیں','months':'مہینے','Advance Amount':'ایڈوانس رقم','Advance Months':'ایڈوانس کے مہینے','Security Deposit (Optional)':'سیکیورٹی ڈپازٹ (اختیاری)','Rent Payment Details':'کرایے کی ادائیگی کی تفصیلات','Advance rent':'ایڈوانس کرایہ','months advance':'مہینے ایڈوانس','Booking / Down Payment':'بکنگ / ابتدائی ادائیگی','Monthly Installment':'ماہانہ قسط','Installment Duration (Months)':'اقساط کی مدت (مہینے)','Quarterly Installment':'تین ماہ بعد قسط','Semi-Annual Installment':'چھ ماہ بعد قسط','Possession Payment':'قبضے کے وقت ادائیگی','Additional Payment Plan Details':'ادائیگی کے منصوبے کی اضافی تفصیلات','Select how the seller is offering this property.':'منتخب کریں کہ فروخت کنندہ پراپرٹی کس طریقے سے فروخت کر رہا ہے۔','Add installment details so buyers can understand the payment schedule.':'اقساط کی تفصیلات درج کریں تاکہ خریدار ادائیگی کا شیڈول سمجھ سکیں۔',
 
     'Shahdadpur ki property,':'شہدادپور کی پراپرٹی،',
