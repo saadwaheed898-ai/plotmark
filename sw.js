@@ -1,4 +1,4 @@
-const CACHE='plotmark-market-v7';
+const CACHE='plotmark-market-v8';
 const MEDIA_CACHE='plotmark-public-media-v1';
 const SUPABASE_HOST='rszxrndyjwghindqaghx.supabase.co';
 const SHELL=['./','./index.html','./style.css','./app.js','./config.js','./supabase.js','./hero.jpg','./manifest.webmanifest','./icon-192.png','./icon-512.png','./plotmark-symbol.svg','./plotmark-logo.svg','./catalogue.json'];
