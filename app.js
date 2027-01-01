@@ -168,6 +168,11 @@
     'Assalam-o-Alaikum!':'السلام علیکم!'
   };
   Object.assign(translations,{
+    "main nawabshah van stop ہالا چوک":"مین نوابشاہ وین اسٹاپ، ہالا چوک",
+    "Main Nawabshah Van Stop ہالا چوک":"مین نوابشاہ وین اسٹاپ، ہالا چوک",
+    "main Nawabshah van stop ہالا چوک":"مین نوابشاہ وین اسٹاپ، ہالا چوک",
+    "main nawabshah van stop Hala Chowk":"مین نوابشاہ وین اسٹاپ، ہالا چوک",
+    "Main Nawabshah Van Stop Hala Chowk":"مین نوابشاہ وین اسٹاپ، ہالا چوک",
     "PlotMark":"پلاٹ مارک",
     "PlotMark logo":"پلاٹ مارک کا لوگو",
     "Shahdadpur property marketplace":"شہدادپور پراپرٹی مارکیٹ پلیس",
