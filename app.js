@@ -1198,7 +1198,7 @@
     $('forgot-password').onclick=async()=>{
       const email=$('login-form').elements.email.value.trim();const box=$('login-error');
       if(!email){box.textContent='Enter your admin email first.';box.hidden=false;return;}
-      const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:'https://plotmark-admin.pages.dev/'});
+      const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:(window.PLOTMARK_ADMIN_URL||location.origin+'/')});
       box.textContent=error?error.message:'If the account exists, a password reset email has been sent.';box.hidden=false;
     };
     $('login-form').onsubmit=async e=>{
