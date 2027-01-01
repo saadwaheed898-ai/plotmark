@@ -28,7 +28,9 @@
   function toast(s){$('toast').textContent=typeof translateText==='function'?translateText(s):s;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,4000);}
   function error(e){return e?.message||String(e||'Please try again.');}
   const languageKey='plotmark-language-v1';
-  const requestedLanguage=new URLSearchParams(location.search).get('lang');\n  let language=requestedLanguage==='ur'?'ur':localStorage.getItem(languageKey)==='ur'?'ur':'en';\n  if(requestedLanguage==='ur')localStorage.setItem(languageKey,'ur');
+  const requestedLanguage=new URLSearchParams(location.search).get('lang');
+  let language=requestedLanguage==='ur'?'ur':localStorage.getItem(languageKey)==='ur'?'ur':'en';
+  if(requestedLanguage==='ur')localStorage.setItem(languageKey,'ur');
   const englishTranslations={
     'Shahdadpur ki property,':'Property in Shahdadpur,', 'ab ek hi jagah!':'all in one place!',
     'Apni property sale ya rent par dein, ya apne liye ghar, plot aur commercial property khareedein ya kiraye par lein. PlotMark ke saath property ka safar banayein asaan aur bharosaymand.':'List your property for sale or rent, or find a house, plot or commercial property to buy or rent. Make your property journey easier and more reliable with PlotMark.',
@@ -62,7 +64,11 @@
     'Ghalat ya gumrah-kun listing report karna':'Reporting an incorrect or misleading listing','Technical masla, feedback ya general complaint':'Technical issues, feedback or general complaints',
     'Yeh Privacy Policy batati hai ke PlotMark par property submit karte aur platform istemal karte waqt kaunsi maloomat li ja sakti hai aur usay kis maqsad ke liye istemal kiya jata hai.':'This Privacy Policy explains what information may be collected when you submit a property or use PlotMark, and how that information may be used.',
     'PlotMark istemal karne, property listing submit karne ya kisi listing se rabta karne se pehle in sharaait ko parh lein.':'Please read these terms before using PlotMark, submitting a property listing or contacting a listing.',
-    'Submission type':'Submission type','Submitter role':'Your role','Owner / landlord contact name':'Owner / landlord name',\n    'Showing ':'Showing ',' of ':' of ',' photo':' photo','Page ':'Page ','Previous':'Previous','Next':'Next',\n    'Your enquiry will include this property’s ID.':'Your enquiry will include this property ID.',\n    'Your submission will be reviewed before it appears':'Your submission will be reviewed before it appears',\n    'Aapki bheji gayi property ki tafseelat pehle PlotMark ki team jaanchay gi. Manzoori ke baad hi yeh property public listing mein shamil ki jayegi.':'The PlotMark team will review your property details before it is published.'
+    'Submission type':'Submission type','Submitter role':'Your role','Owner / landlord contact name':'Owner / landlord name',
+    'Showing ':'Showing ',' of ':' of ',' photo':' photo','Page ':'Page ','Previous':'Previous','Next':'Next',
+    'Your enquiry will include this property’s ID.':'Your enquiry will include this property ID.',
+    'Your submission will be reviewed before it appears':'Your submission will be reviewed before it appears',
+    'Aapki bheji gayi property ki tafseelat pehle PlotMark ki team jaanchay gi. Manzoori ke baad hi yeh property public listing mein shamil ki jayegi.':'The PlotMark team will review your property details before it is published.'
   };
   const translations={
     'Shahdadpur ki property,':'شہدادپور کی پراپرٹی،',
