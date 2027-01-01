@@ -63,7 +63,8 @@
     'Yeh Privacy Policy batati hai ke PlotMark par property submit karte aur platform istemal karte waqt kaunsi maloomat li ja sakti hai aur usay kis maqsad ke liye istemal kiya jata hai.':'This Privacy Policy explains what information may be collected when you submit a property or use PlotMark, and how that information may be used.',
     'PlotMark istemal karne, property listing submit karne ya kisi listing se rabta karne se pehle in sharaait ko parh lein.':'Please read these terms before using PlotMark, submitting a property listing or contacting a listing.',
     'Submission type':'Submission type','Submitter role':'Your role','Owner / landlord contact name':'Owner / landlord name'
-  };\n  const translations={
+  };
+  const translations={
     'Shahdadpur ki property,':'شہدادپور کی پراپرٹی،',
     'ab ek hi jagah!':'اب ایک ہی جگہ!',
     'Apni property sale ya rent par dein, ya apne liye ghar, plot aur commercial property khareedein ya kiraye par lein. PlotMark ke saath property ka safar banayein asaan aur bharosaymand.':'اپنی پراپرٹی فروخت یا کرائے پر دیں، یا اپنے لیے گھر، پلاٹ اور کمرشل پراپرٹی خریدیں یا کرائے پر لیں۔ PlotMark کے ساتھ پراپرٹی کا سفر آسان اور قابلِ اعتماد بنائیں۔',
