@@ -700,3 +700,44 @@ html[lang="ur"] .detail-breadcrumb,html[lang="ur"] .detail-layout,html[lang="ur"
 html[lang="ur"] .detail-contact,html[lang="ur"] .detail-section,html[lang="ur"] .info-copy{text-align:right}
 html[lang="ur"] .footer-links a{margin:0}
 @media(max-width:760px){.language-toggle{padding:8px 9px;font-size:11px;min-height:36px}html[lang="ur"] .nav:has(.public-actions) .brand{margin-left:0}}
+
+
+/* Bilingual public app: mobile-safe layout and Urdu typography */
+html[lang="ur"] body{font-family:"Noto Naskh Arabic","Noto Nastaliq Urdu",Tahoma,Arial,sans-serif;line-height:1.85}
+html[lang="ur"] .hero h1,html[lang="ur"] .section-title,html[lang="ur"] .searchtop h2{font-family:"Noto Naskh Arabic","Noto Nastaliq Urdu",Tahoma,sans-serif;letter-spacing:0}
+html[lang="ur"] .brand strong{font-family:"Noto Naskh Arabic",Tahoma,sans-serif;letter-spacing:0}
+html[lang="ur"] .navlinks,html[lang="ur"] .public-actions{direction:rtl}
+html[lang="ur"] .field span,html[lang="ur"] .field input,html[lang="ur"] .field select,html[lang="ur"] .field textarea{direction:rtl;text-align:right}
+html[lang="ur"] .searchfields>.search-submit{grid-column:2}
+html[lang="ur"] .property,html[lang="ur"] .cardbody,html[lang="ur"] .info-page,html[lang="ur"] .modalhead,html[lang="ur"] #modal-content{text-align:right}
+html[lang="ur"] .card-type-tags,html[lang="ur"] .verification-badges,html[lang="ur"] .property-features{direction:rtl}
+html[lang="ur"] .listing-pagination{direction:rtl}
+html[lang="ur"] .footer-links{direction:rtl}
+#modal{max-width:min(680px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
+#modal-content{min-width:0}
+@media(max-width:760px){
+ .header .nav:has(.public-actions){grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;gap:7px 8px;min-height:unset;padding:9px 12px}
+ .header .nav:has(.public-actions) .brand{grid-column:1;grid-row:1;min-width:0}
+ .header .nav:has(.public-actions) .public-actions{grid-column:2;grid-row:1;display:flex;align-items:center;gap:6px}
+ .header .nav:has(.public-actions) .navlinks{grid-column:1/-1;grid-row:2;justify-content:flex-end;width:100%;gap:7px}
+ .header .nav:has(.public-actions) .navlinks .nav-cta{flex:1;max-width:180px;min-height:40px;font-size:12px}
+ .header .nav:has(.public-actions) .public-actions .primary{min-height:38px;padding:8px 11px;font-size:11px}
+ .header .nav:has(.public-actions) .language-toggle{min-height:38px;padding:7px 10px;font-size:11px}
+ .header .nav:has(.public-actions) .brand small{font-size:8px;max-width:160px;white-space:normal}
+ .hero .container{padding:36px 17px 76px}
+ .searchfields{grid-template-columns:minmax(0,1fr)}
+ .searchfields>.search-submit{grid-column:1;grid-row:auto}
+ .collection .sectionhead{align-items:stretch}
+ .collection .sectionhead>.field{max-width:none;min-width:0;width:100%}
+ .cards{grid-template-columns:minmax(0,1fr)}
+ .property-photo img,.property-photo .placeholder{height:clamp(190px,58vw,250px)}
+ .listing-pagination>*{max-width:100%}
+}
+@media(max-width:380px){
+ .header .nav:has(.public-actions){padding-left:9px;padding-right:9px}
+ .header .nav:has(.public-actions) .brand-symbol{width:34px;height:38px}
+ .header .nav:has(.public-actions) .brand strong{font-size:18px}
+ .header .nav:has(.public-actions) .public-actions .primary{padding:7px 8px;font-size:10px}
+ .header .nav:has(.public-actions) .language-toggle{padding:7px 8px;font-size:10px}
+ .hero h1{font-size:clamp(35px,9vw,44px)}
+}
