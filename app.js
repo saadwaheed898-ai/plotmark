@@ -576,6 +576,14 @@
     'main nawabshah van stop ہالا چوک':'مین نوابشاہ وین اسٹاپ، ہالا چوک',
     'Main Nawabshah Van Stop ہالا چوک':'مین نوابشاہ وین اسٹاپ، ہالا چوک'
   });
+  Object.assign(translations,{
+    'Main location pr ghr he':'مرکزی مقام پر گھر ہے۔',
+    'main location pr ghr he':'مرکزی مقام پر گھر ہے۔',
+    'Main Location pr ghr he':'مرکزی مقام پر گھر ہے۔',
+    'main Location pr ghr he':'مرکزی مقام پر گھر ہے۔',
+    'Main location par ghar hai':'مرکزی مقام پر گھر ہے۔',
+    'main location par ghar hai':'مرکزی مقام پر گھر ہے۔'
+  });
   const translateText=value=>{
     let result=value;
     const dictionary=language==='en'?englishTranslations:translations;
