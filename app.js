@@ -96,6 +96,10 @@
   const translations={
     'Payment method':'ادائیگی کا طریقہ','Cash':'نقد ادائیگی','Installments':'اقساط','Payment Plan':'ادائیگی کا منصوبہ','Available on Installments':'اقساط پر دستیاب',
     'Cash Price':'نقد قیمت','Installments Payment Amount Plan':'اقساط کی ادائیگی کا منصوبہ','Monthly':'ماہانہ','Quarterly':'سہ ماہی','Semi-Annual':'ششماہی','Total Installment Price':'کل اقساطی قیمت',
+    'Payment Amount Plan':'ادائیگی کی رقم کا منصوبہ','Installment':'قسط','Installment Plan':'اقساط کا منصوبہ','Purpose':'مقصد',
+    'Demo Plot — Installment Plan':'ڈیمو پلاٹ — اقساط کا منصوبہ','Demo Listing':'نمونہ پراپرٹی',
+    'This is a sample listing for preview purposes only. Cash price: PKR 10,000,000. Total installment price: PKR 15,000,000 over 24 months.':'یہ صرف پیش نظارہ کے لیے ایک نمونہ پراپرٹی ہے۔ نقد قیمت: 1 کروڑ روپے۔ اقساط کی کل قیمت: 1 کروڑ 50 لاکھ روپے، جو 24 ماہ میں ادا ہوں گے۔',
+    'DEMO LISTING — not a real property. Cash price PKR 10,000,000. Installment total PKR 15,000,000: booking PKR 3,000,000, 24 monthly payments of PKR 100,000, 8 quarterly payments of PKR 600,000, and 4 semi-annual payments of PKR 1,200,000.':'نمونہ پراپرٹی — یہ حقیقی پراپرٹی نہیں ہے۔ نقد قیمت: 1 کروڑ روپے۔ اقساط کی کل قیمت: 1 کروڑ 50 لاکھ روپے۔ بکنگ: 30 لاکھ روپے، 24 ماہانہ اقساط: 1 لاکھ روپے فی قسط، 8 سہ ماہی اقساط: 6 لاکھ روپے فی قسط، اور 4 ششماہی اقساط: 12 لاکھ روپے فی قسط۔',
     'Installments available':'اقساط دستیاب ہیں','months':'مہینے','Advance Amount':'ایڈوانس رقم','Advance Months':'ایڈوانس کے مہینے','Security Deposit (Optional)':'سیکیورٹی ڈپازٹ (اختیاری)','Rent Payment Details':'کرایے کی ادائیگی کی تفصیلات','Advance rent':'ایڈوانس کرایہ','months advance':'مہینے ایڈوانس','Booking / Down Payment':'بکنگ / ابتدائی ادائیگی','Monthly Installment':'ماہانہ قسط','Installment Duration (Months)':'اقساط کی مدت (مہینے)','Quarterly Installment':'تین ماہ بعد قسط','Semi-Annual Installment':'چھ ماہ بعد قسط','Possession Payment':'قبضے کے وقت ادائیگی','Additional Payment Plan Details':'ادائیگی کے منصوبے کی اضافی تفصیلات','Select how the seller is offering this property.':'منتخب کریں کہ فروخت کنندہ پراپرٹی کس طریقے سے فروخت کر رہا ہے۔','Add installment details so buyers can understand the payment schedule.':'اقساط کی تفصیلات درج کریں تاکہ خریدار ادائیگی کا شیڈول سمجھ سکیں۔',
 
     'Shahdadpur ki property,':'شہدادپور کی پراپرٹی،',
@@ -867,7 +871,7 @@
   function paymentTerms(p){const raw=p?.payment_terms;if(!raw)return null;try{return typeof raw==='string'?JSON.parse(raw):raw;}catch{return null;}}
   function paymentPlan(p){const plan=paymentTerms(p);return plan&&plan.method==='Installments'?plan:null;}
   function rentTerms(p){const plan=paymentTerms(p);return plan&&plan.method==='RentAdvance'?plan:null;}
-  function formatPlanAmount(value){return value!==null&&value!==undefined&&value!==''?'PKR '+money(value):'—';}
+  function formatPlanAmount(value){return value!==null&&value!==undefined&&value!==''?(language==='ur'?'روپے ':'PKR ')+money(value):'—';}
   function whatsapp(p){
     const num=String(settings.whatsapp_number||'').replace(/\D/g,'');
     if(!num){toast('WhatsApp number has not been configured yet.');return;}
