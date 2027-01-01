@@ -10,7 +10,8 @@ A Shahdadpur-first property marketplace and installable public PWA.
 - Owner and submitter contact details remain private; public inquiries use the configured PlotMark WhatsApp number.
 - Up to three listing photos; private pending uploads are reviewed before publication.
 - One scheduled/active sponsored placement at a time.
-- No Housing Society or Installment workflows are part of the launch product.
+- Sale listings support Cash or Installments, with cash price and a structured payment schedule; rent listings use advance amount, advance months and optional security deposit.
+- Housing Society workflows are not part of the launch product.
 
 ## Separate public and admin deployments
 
