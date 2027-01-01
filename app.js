@@ -25,11 +25,45 @@
   const defaultPolicy={seller:1,buyer:0,landlord:0,tenant:0};
   const dbType=t=>({'Property for Sale':'Sale','Property for Rent':'Rent','Property Sale':'Sale','Property Rent':'Rent','Sale':'Sale','Rent':'Rent'}[String(t||'').trim()]||t);
   const displayType=t=>({Sale:types[0],Rent:types[1]}[t]||t);
-  function toast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,4000);}
+  function toast(s){$('toast').textContent=typeof translateText==='function'?translateText(s):s;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,4000);}
   function error(e){return e?.message||String(e||'Please try again.');}
   const languageKey='plotmark-language-v1';
   let language=localStorage.getItem(languageKey)==='ur'?'ur':'en';
-  const translations={
+  const englishTranslations={
+    'Shahdadpur ki property,':'Property in Shahdadpur,', 'ab ek hi jagah!':'all in one place!',
+    'Apni property sale ya rent par dein, ya apne liye ghar, plot aur commercial property khareedein ya kiraye par lein. PlotMark ke saath property ka safar banayein asaan aur bharosaymand.':'List your property for sale or rent, or find a house, plot or commercial property to buy or rent. Make your property journey easier and more reliable with PlotMark.',
+    '✓ Har listing admin ki jaanch ke baad publish hoti hai':'✓ Every listing is reviewed by our team before publication',
+    '♙ Aapki zaati maloomat mehfooz rakhi jati hain':'♙ Your personal information is kept private',
+    'Aapki bheji gayi property ki tafseelat pehle PlotMark ki team jaanchay gi. Manzoori ke baad hi yeh property public listing mein shamil ki jayegi.':'The PlotMark team will review your property details before publication. Your property will appear in the public listings only after approval.',
+    'PlotMark Ke Baare Mein':'About PlotMark','PlotMark Se Rabta Karein':'Contact PlotMark',
+    'PlotMark Kya Hai?':'What is PlotMark?','Hamara Maqsad':'Our Mission','PlotMark Kaam Kaise Karta Hai?':'How PlotMark Works?',
+    'Hamara Trust System':'Our Trust System','Hamari Commitment':'Our Commitment',
+    'Kin Mamlaat Mein Rabta Kar Sakte Hain?':'What Can You Contact Us About?','Hamara Paigham':'A Message from PlotMark',
+    'Kaunsi Maloomat Li Ja Sakti Hai?':'What Information May Be Collected?','Maloomat Ka Istemaal':'How Information Is Used',
+    'Public Aur Private Maloomat':'Public and Private Information','Documents Ki Hifazat':'Document Protection',
+    'Maloomat Ki Hifazat':'Information Security','Correction Ya Deletion Ki Darkhwast':'Requests for Correction or Deletion',
+    'Device Storage Aur Offline Access':'Device Storage and Offline Access','Policy Mein Tabdeeli':'Policy Changes',
+    'Aakhri Tareekh-e-Tajdeed':'Last Updated','Platform Ka Maqsad':'Platform Purpose',
+    'Listing Submit Karne Ki Sharaait':'Listing Submission Requirements','Review Aur Publication':'Review and Publication',
+    'Verification Indicators':'Verification Indicators','Buyers, Sellers, Tenants Aur Landlords Ki Zimmedari':'Responsibilities of Buyers, Sellers, Tenants and Landlords',
+    'Listing Ki Taza Maloomat':'Keeping Listings Up to Date','Ghair-Munasib Istemaal':'Prohibited Use',
+    'Deals Aur Transactions':'Deals and Transactions','Sharaait Mein Tabdeeli':'Changes to These Terms',
+    'Property submit karte waqt':'When submitting a property','Aapki rai aur feedback hamare liye ahmiyat rakhta hai. Apna sawal ya masla wazeh taur par share karein taa-ke team aapki rehnumai kar sake.':'Your feedback matters to us. Please describe your question or issue clearly so our team can guide you.',
+    'PlotMark ka maqsad Shahdadpur mein property dhoondne aur apni property ki listing submit karne ka aik asaan aur munazzam zariya faraham karna hai.':'PlotMark aims to provide an easy, organized way to find property in Shahdadpur and submit your own property listing.',
+    'Hum chahte hain ke buyers, sellers, tenants aur landlords ko property se mutalliq maloomat aik jagah par mil sake aur woh apni zaroorat ke mutabiq rabta kar saken.':'We want buyers, sellers, tenants and landlords to find property information in one place and connect according to their needs.',
+    'Property owner ya authorized person apni property ki details submit karta hai.':'The property owner or an authorized person submits the property details.',
+    'PlotMark ki team di gayi maloomat aur listing ka review karti hai.':'The PlotMark team reviews the submitted information and listing.',
+    'Review aur approval ke baad listing app par show hoti hai.':'After review and approval, the listing appears in the app.',
+    'Dilchaspi rakhne wale afraad listing dekh kar mazeed maloomat ke liye rabta kar sakte hain.':'Interested people can view the listing and contact PlotMark for more information.',
+    'Hum listings ko munazzam rakhne, ghalat ya gumrah-kun maloomat ki reports ka jaiza lene aur users ko wazeh maloomat faraham karne ki koshish karte hain. Property se mutalliq final faisla karne se pehle zaroori tasdeeq khud bhi karein.':'We work to keep listings organized, review reports of incorrect or misleading information, and provide clear information. Please carry out your own checks before making a final property decision.',
+    'Agar aapko property sale ya rent, listing submit karne, verification, ya kisi doosre maslay ke hawale se madad chahiye to PlotMark team se rabta karein.':'If you need help with buying or renting property, submitting a listing, verification, or another matter, please contact the PlotMark team.',
+    'Property sale ya rent ki maloomat':'Information about buying or renting property','Apni property ki listing submit karna':'Submitting your property listing',
+    'Listing mein correction ya update karwana':'Requesting a listing correction or update','Verification se mutalliq sawalat':'Verification questions',
+    'Ghalat ya gumrah-kun listing report karna':'Reporting an incorrect or misleading listing','Technical masla, feedback ya general complaint':'Technical issues, feedback or general complaints',
+    'Yeh Privacy Policy batati hai ke PlotMark par property submit karte aur platform istemal karte waqt kaunsi maloomat li ja sakti hai aur usay kis maqsad ke liye istemal kiya jata hai.':'This Privacy Policy explains what information may be collected when you submit a property or use PlotMark, and how that information may be used.',
+    'PlotMark istemal karne, property listing submit karne ya kisi listing se rabta karne se pehle in sharaait ko parh lein.':'Please read these terms before using PlotMark, submitting a property listing or contacting a listing.',
+    'Submission type':'Submission type','Submitter role':'Your role','Owner / landlord contact name':'Owner / landlord name'
+  };\n  const translations={
     'Shahdadpur ki property,':'شہدادپور کی پراپرٹی،',
     'ab ek hi jagah!':'اب ایک ہی جگہ!',
     'Apni property sale ya rent par dein, ya apne liye ghar, plot aur commercial property khareedein ya kiraye par lein. PlotMark ke saath property ka safar banayein asaan aur bharosaymand.':'اپنی پراپرٹی فروخت یا کرائے پر دیں، یا اپنے لیے گھر، پلاٹ اور کمرشل پراپرٹی خریدیں یا کرائے پر لیں۔ PlotMark کے ساتھ پراپرٹی کا سفر آسان اور قابلِ اعتماد بنائیں۔',
@@ -102,7 +136,7 @@
     const modalContent=document.getElementById('modal-content');if(modalContent)translateTree(modalContent);
     const toggle=document.getElementById('language-toggle');if(toggle)toggle.textContent=language==='ur'?'English':'اردو';
   }
-  const languageObserver=new MutationObserver(records=>{if(language!=='ur')return;for(const record of records){if(record.type==='childList')record.addedNodes.forEach(node=>{if(node.nodeType===Node.TEXT_NODE){const t=translateText(node.nodeValue);if(t!==node.nodeValue)node.nodeValue=t;}else if(node.nodeType===Node.ELEMENT_NODE)translateTree(node);});}});
+  const languageObserver=new MutationObserver(records=>{for(const record of records){if(record.type==='childList')record.addedNodes.forEach(node=>{if(node.nodeType===Node.TEXT_NODE){const t=translateText(node.nodeValue);if(t!==node.nodeValue)node.nodeValue=t;}else if(node.nodeType===Node.ELEMENT_NODE)translateTree(node);});}});
   languageObserver.observe(app,{childList:true,subtree:true});
   function header(admin=false){
     const home=window.PLOTMARK_ADMIN_PAGE?publicUrl:'/';
