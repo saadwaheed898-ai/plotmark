@@ -925,6 +925,16 @@
       ${select('Unit','area_unit',['sq ft','sq yd','marla','kanal','acre'],'sq ft','required')}
       ${select('Price display','price_mode',['Exact','Negotiable','Contact for Price'])}
       ${field('Asking price (PKR)','asking_price','number','','min="1" step="any"')}
+      <div class="full" id="payment-method-wrap" hidden>${select('Payment method','payment_method',['Cash','Installments'],'Cash')}<p class="subtle">Select how the seller is offering this property.</p></div>
+      <div class="full payment-plan-fields" id="payment-plan-fields" hidden><p class="subtle">Add installment details so buyers can understand the payment schedule.</p>
+        ${field('Booking / Down Payment','booking_amount','number','','min="0" step="any"')}
+        ${field('Monthly Installment','monthly_installment','number','','min="1" step="any"')}
+        ${field('Installment Duration (Months)','installment_months','number','','min="1" max="600" step="1"')}
+        ${field('Quarterly Installment','quarterly_installment','number','','min="0" step="any"')}
+        ${field('Semi-Annual Installment','semi_annual_installment','number','','min="0" step="any"')}
+        ${field('Possession Payment','possession_payment','number','','min="0" step="any"')}
+        ${area('Additional Payment Plan Details','payment_plan_notes')}
+      </div>
       <div class="full" id="bedroom-field">
       ${field('Bedrooms','bedrooms','number','','min="0"')}
       </div>
@@ -940,8 +950,8 @@
       <label class="field"><span>Photos (up to 3 · max 10 MB each · auto-compressed)</span><input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
       </div><p id="post-error" hidden class="notice error"></p><div class="formactions"><button class="primary">Submit for review</button></div></form>`);
     const form=$('post-form');
-    const refresh=()=>{const f=form.elements;const t=f.submission_type.value;f.category.innerHTML=opts(t===types[1]?categories.filter(c=>c!=='Plot'):categories,f.category.value);f.asking_price.required=f.price_mode.value!=='Contact for Price';const sale=t===types[0],requireSellerAgreement=sale&&sellerCommissionRequired;$('seller-agreement-wrap').hidden=!requireSellerAgreement;f.seller_commission_agreed.required=requireSellerAgreement;if(!requireSellerAgreement)f.seller_commission_agreed.checked=false;const residential=['House','Flat','Residential'].includes(f.category.value),bathroomAllowed=f.category.value!=='Plot';$('bedroom-field').hidden=!residential;$('bathroom-field').hidden=!bathroomAllowed;if(!residential)f.bedrooms.value='';if(!bathroomAllowed)f.bathrooms.value='';};
-    form.elements.submission_type.onchange=refresh;form.elements.price_mode.onchange=refresh;form.elements.category.onchange=refresh;refresh();
+    const refresh=()=>{const f=form.elements;const t=f.submission_type.value;f.category.innerHTML=opts(t===types[1]?categories.filter(c=>c!=='Plot'):categories,f.category.value);f.asking_price.required=f.price_mode.value!=='Contact for Price';const sale=t===types[0],requireSellerAgreement=sale&&sellerCommissionRequired;$('seller-agreement-wrap').hidden=!requireSellerAgreement;f.seller_commission_agreed.required=requireSellerAgreement;if(!requireSellerAgreement)f.seller_commission_agreed.checked=false;$('payment-method-wrap').hidden=!sale;if(!sale)f.payment_method.value='Cash';const installments=sale&&f.payment_method.value==='Installments';$('payment-plan-fields').hidden=!installments;f.monthly_installment.required=installments;f.installment_months.required=installments;if(!installments){['booking_amount','monthly_installment','installment_months','quarterly_installment','semi_annual_installment','possession_payment','payment_plan_notes'].forEach(k=>f[k].value='');}const residential=['House','Flat','Residential'].includes(f.category.value),bathroomAllowed=f.category.value!=='Plot';$('bedroom-field').hidden=!residential;$('bathroom-field').hidden=!bathroomAllowed;if(!residential)f.bedrooms.value='';if(!bathroomAllowed)f.bathrooms.value='';};
+    form.elements.submission_type.onchange=refresh;form.elements.price_mode.onchange=refresh;form.elements.category.onchange=refresh;form.elements.payment_method.onchange=refresh;refresh();
     form.onsubmit=async e=>{
       e.preventDefault();const btn=form.querySelector('button');btn.disabled=true;const f=new FormData(form);
       const files=[...form.elements.photos.files];const id=crypto.randomUUID();const paths=[];
