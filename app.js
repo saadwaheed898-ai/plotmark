@@ -1566,6 +1566,7 @@
       if(k==='status'&&section==='Properties')return select('Listing status',k,['Available','Sold','Leased','Inactive'],value||'Available');
       if(bools.includes(k))return select(k.replaceAll('_',' '),k,['true','false'],String(value===''?true:value));
       if(k==='setting_value'||k==='contact_role')return area(k.replaceAll('_',' '),k,value===''?'':JSON.stringify(value));
+      if(k==='payment_terms'){let formatted=value;try{formatted=typeof value==='string'?JSON.stringify(JSON.parse(value),null,2):JSON.stringify(value,null,2);}catch{}return area('Payment terms (JSON)',k,formatted||'');}
       if(enums[k]&&!(k==='status'||k==='category'||k==='verification_status'))return select(k.replaceAll('_',' '),k,enums[k],value);
       if(k==='status'&&section==='Advertisements')return select('Status',k,['scheduled','active','paused','completed'],value);
       if(k==='status'&&section==='Verification records')return select('Status',k,['pending','verified','rejected'],value);
@@ -1593,6 +1594,7 @@
           if(bools.includes(k))changes[k]=v==='true';
           else if(nums.includes(k))changes[k]=v===''?null:Number(v);
           else if(k==='setting_value'||k==='contact_role')changes[k]=JSON.parse(v||'null');
+          else if(k==='payment_terms'){const raw=String(v||'').trim();if(!raw)changes[k]=null;else{const parsed=JSON.parse(raw);if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw Error('Payment terms must be a valid JSON object.');changes[k]=JSON.stringify(parsed);}}
           else changes[k]=v===''?null:v;
         }
         const file=f.get('media_file');
@@ -1639,7 +1641,7 @@
         }
         if(section==='Submissions'&&row){
           const publicId='PM-'+row.submission_id.replaceAll('-','').slice(0,12).toUpperCase();
-          const mapped={};for(const [source,target] of [['title','title'],['category','category'],['neighborhood','neighborhood'],['address','address'],['area_value','area'],['area_unit','area_unit'],['asking_price','price'],['price_mode','price_mode'],['description','description'],['bedrooms','bedrooms'],['bathrooms','bathrooms'],['submission_type','submission_type']])if(Object.prototype.hasOwnProperty.call(changes,source))mapped[target]=changes[source];
+          const mapped={};for(const [source,target] of [['title','title'],['category','category'],['neighborhood','neighborhood'],['address','address'],['area_value','area'],['area_unit','area_unit'],['asking_price','price'],['price_mode','price_mode'],['description','description'],['bedrooms','bedrooms'],['bathrooms','bathrooms'],['submission_type','submission_type'],['payment_terms','payment_terms']])if(Object.prototype.hasOwnProperty.call(changes,source))mapped[target]=changes[source];
           if(Object.keys(mapped).length){const sync=await db.from('properties').update(mapped).eq('public_id',publicId);if(sync.error)throw sync.error;}
         }
         if(section==='Advertisements'){try{await refreshHomepageAd();}catch{toast('Advertisement saved, but homepage update failed.');}}
