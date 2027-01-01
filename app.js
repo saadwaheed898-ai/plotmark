@@ -304,13 +304,15 @@
     const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
     for(const node of nodes){const next=translateText(node.nodeValue);if(next!==node.nodeValue)node.nodeValue=next;}
     root.querySelectorAll?.('input,textarea,select,button,a,[aria-label],[title]').forEach(el=>{
-      for(const attr of ['placeholder','aria-label','title'])if(el.hasAttribute(attr)){const v=el.getAttribute(attr),t=translateText(v);if(t!==v)el.setAttribute(attr,t);}
+      for(const attr of ['placeholder','aria-label','title','alt'])if(el.hasAttribute(attr)){const v=el.getAttribute(attr),t=translateText(v);if(t!==v)el.setAttribute(attr,t);}
     });
   }
   function applyLanguage(){
     document.documentElement.lang=language==='ur'?'ur':'en';
     document.documentElement.dir=language==='ur'?'rtl':'ltr';
     document.body.classList.toggle('language-urdu',language==='ur');
+    document.title=language==='ur'?'پلاٹ مارک | شہدادپور پراپرٹی مارکیٹ پلیس':'PlotMark | Shahdadpur Property Marketplace';
+    const description=document.querySelector('meta[name="description"]');if(description)description.content=language==='ur'?'شہدادپور میں فروخت اور کرائے کے لیے پراپرٹیز تلاش کریں یا اپنی پراپرٹی جمع کروائیں۔':'Browse property for sale and rent in Shahdadpur. Explore properties or submit a listing for review on PlotMark.';
     translateTree(app);
     const modalContent=document.getElementById('modal-content');if(modalContent)translateTree(modalContent);
     const toggle=document.getElementById('language-toggle');if(toggle)toggle.textContent=language==='ur'?'English':'اردو';
@@ -323,7 +325,7 @@
       <div class="admin-utilitybar"><button type="button" id="admin-top-menu" aria-label="Open menu">☰</button><div class="admin-utility-actions"><button type="button" id="admin-notifications" aria-label="Review notifications">♧</button><button type="button" id="admin-profile" aria-label="Admin profile">♙</button></div></div>
       <nav class="nav admin-brandbar"><a class="admin-back" href="${home}" aria-label="Back to website">←</a><a class="brand" href="/dashboard">${logo}<span><strong>PlotMark</strong><small>Shahdadpur property marketplace</small></span></a><button id="signout">⇥ &nbsp; Sign out</button></nav>
     </header>`;
-    return `<header class="header"><nav class="nav"><a class="brand" href="${home}">${logo}<span><strong>Plot<span style="color:#287e6c">Mark</span></strong><small>Shahdadpur property marketplace</small></span></a>
+    return `<header class="header"><nav class="nav"><a class="brand" href="${home}">${logo}<span><strong>${language==='ur'?'پلاٹ مارک':'PlotMark'}</strong><small>Shahdadpur property marketplace</small></span></a>
       <div class="navlinks"><button type="button" class="primary nav-cta" data-nav="sell">Sell</button><button type="button" class="primary nav-cta" data-nav="rent">Rent</button></div>
       <div class="public-actions"><button type="button" class="language-toggle" id="language-toggle" aria-label="Change language">${language==='ur'?'English':'اردو'}</button><button class="primary" id="post">Post Property</button></div></nav></header>`;
   }
