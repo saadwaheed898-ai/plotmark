@@ -1183,7 +1183,7 @@
       b.disabled=true;b.textContent='Saving…';
       const {error}=await db.auth.updateUser({password});
       if(error){errorBox.textContent=error.message;errorBox.hidden=false;b.disabled=false;b.textContent='Save new password';return;}
-      toast('Password updated successfully.');await adminRoute();
+      toast('Password updated successfully.');recoveryMode=false;history.replaceState(null,'',window.PLOTMARK_ADMIN_PAGE?'/dashboard':'/');await adminRoute();
     };
   }
   function login(err=''){
