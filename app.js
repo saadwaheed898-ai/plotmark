@@ -971,7 +971,23 @@
         const ownerPhone=String(f.get('owner_phone')||'').trim();
         const phoneDigits=ownerPhone.replace(/\D/g,'');
         const submitterRole=String(f.get('submitter_role')||'').trim();
+        const paymentMethod=isSale?String(f.get('payment_method')||'Cash'):'Cash';
+        const bookingAmount=f.get('booking_amount')?Number(f.get('booking_amount')):null;
+        const monthlyInstallment=f.get('monthly_installment')?Number(f.get('monthly_installment')):null;
+        const installmentMonths=f.get('installment_months')?Number(f.get('installment_months')):null;
+        const quarterlyInstallment=f.get('quarterly_installment')?Number(f.get('quarterly_installment')):null;
+        const semiAnnualInstallment=f.get('semi_annual_installment')?Number(f.get('semi_annual_installment')):null;
+        const possessionPayment=f.get('possession_payment')?Number(f.get('possession_payment')):null;
+        const paymentPlanNotes=String(f.get('payment_plan_notes')||'').trim();
         if(!['Sale','Rent'].includes(dbType(f.get('submission_type'))))throw Error('Please select Property for Sale or Property for Rent.');
+        if(!['Cash','Installments'].includes(paymentMethod))throw Error('Please select a valid payment method.');
+        if(!isSale&&paymentMethod!=='Cash')throw Error('Installments are available only for properties for sale.');
+        if(paymentMethod==='Installments'){
+          if(!(Number.isFinite(monthlyInstallment)&&monthlyInstallment>0))throw Error('Enter a valid monthly installment.');
+          if(!(Number.isInteger(installmentMonths)&&installmentMonths>0&&installmentMonths<=600))throw Error('Enter a valid installment duration in months.');
+          for(const amount of [bookingAmount,quarterlyInstallment,semiAnnualInstallment,possessionPayment])if(amount!==null&&(!Number.isFinite(amount)||amount<0))throw Error('Payment plan amounts must be zero or greater.');
+          if(paymentPlanNotes.length>2000)throw Error('Payment plan details cannot exceed 2,000 characters.');
+        }
         if(!categories.includes(category)||(category==='Plot'&&!isSale))throw Error('Selected property category is not supported for this listing type.');
         if(title.length<5||title.length>120)throw Error('Property title must be between 5 and 120 characters.');
         if(!neighborhood||neighborhood.length>100)throw Error('Please enter a valid area / neighborhood (maximum 100 characters).');
@@ -1005,7 +1021,11 @@
           seller_commission_agreed_at:isSale&&sellerCommissionRequired?new Date().toISOString():null,
           category,title,city:'Shahdadpur',neighborhood,address:f.get('address'),
           area_value:areaValue,area_unit:f.get('area_unit'),asking_price:askingPrice,
-          price_mode:priceMode,description,bedrooms,bathrooms,owner_name:ownerName,
+          price_mode:priceMode,description,bedrooms,bathrooms,
+          monthly_installment:paymentMethod==='Installments'?monthlyInstallment:null,
+          semi_annual_installment:paymentMethod==='Installments'?semiAnnualInstallment:null,
+          payment_terms:paymentMethod==='Installments'?JSON.stringify({method:'Installments',booking_amount:bookingAmount,monthly_installment:monthlyInstallment,installment_months:installmentMonths,quarterly_installment:quarterlyInstallment,semi_annual_installment:semiAnnualInstallment,possession_payment:possessionPayment,notes:paymentPlanNotes}):null,
+          owner_name:ownerName,
           owner_phone:phoneDigits,submitter_role:submitterRole,utilities,
           photo_paths:paths,status:'pending'
         };
