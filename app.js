@@ -684,7 +684,7 @@
   async function loadSponsored(){
     const now=new Date().toISOString();
     const {data}=await db.from('advertisements').select('title,media_type,media_url,starts_at,ends_at')
-      .eq('status','active').lte('starts_at',now).gte('ends_at',now).order('created_at',{ascending:false}).limit(1);
+      .eq('status','active').eq('payment_status','paid').lte('starts_at',now).gte('ends_at',now).order('created_at',{ascending:false}).limit(1);
     sponsored=data?.[0]||null;
   }
   function adBlock(){
@@ -697,7 +697,7 @@
   }
   async function refreshHomepageAd(){
     const {data,error:e}=await db.from('advertisements').select('title,media_type,media_url,starts_at,ends_at')
-      .eq('status','active').order('created_at',{ascending:false}).limit(1);
+      .eq('status','active').eq('payment_status','paid').order('created_at',{ascending:false}).limit(1);
     if(e)throw e;
     const result=await db.from('website_settings').upsert({setting_key:'homepage_ad',setting_value:data?.[0]||{}},{onConflict:'setting_key'});
     if(result.error)throw result.error;
