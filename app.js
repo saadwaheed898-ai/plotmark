@@ -70,6 +70,19 @@
     'Your submission will be reviewed before it appears':'Your submission will be reviewed before it appears',
     'Aapki bheji gayi property ki tafseelat pehle PlotMark ki team jaanchay gi. Manzoori ke baad hi yeh property public listing mein shamil ki jayegi.':'The PlotMark team will review your property details before it is published.'
   };
+  Object.assign(englishTranslations,{
+    'House near Usmania Masjid':'House near Usmania Masjid',
+    'house near usmania masjid':'House near Usmania Masjid',
+    'HOUSE NEAR USMANIA MASJID':'House near Usmania Masjid',
+    'Shop main Hala chok':'Shop in Hala Chowk',
+    'shop main hala chok':'Shop in Hala Chowk',
+    'Shop in Hala Chok':'Shop in Hala Chowk',
+    'shop in hala chok':'Shop in Hala Chowk',
+    'Hala Chok':'Hala Chowk','hala chok':'Hala Chowk',
+    'Hala chowk':'Hala Chowk','hala chowk':'Hala Chowk',
+    'Janipura':'Janipura','janipura':'Janipura',
+    'Shahdadpur':'Shahdadpur','shahdadpur':'Shahdadpur'
+  });
   const translations={
     'Shahdadpur ki property,':'شہدادپور کی پراپرٹی،',
     'ab ek hi jagah!':'اب ایک ہی جگہ!',
