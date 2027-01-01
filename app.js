@@ -12,7 +12,7 @@
   const select=(label,name,items,value='',extra='')=>`<label class="field"><span>${esc(label)}</span><select name="${esc(name)}" ${extra}>${opts(items,value)}</select></label>`;
   const area=(label,name,value='')=>`<label class="field full"><span>${esc(label)}</span><textarea name="${esc(name)}" rows="3" maxlength="3000">${esc(value)}</textarea></label>`;
   const money=n=>new Intl.NumberFormat('en-PK',{maximumFractionDigits:0}).format(Number(n)||0);
-  const logo=`<img class="brand-symbol" src="./plotmark-symbol.svg" alt="${language==='ur'?'پلاٹ مارک کا لوگو':'PlotMark logo'}" width="48" height="48">`;
+  const logo=`<img class="brand-symbol" src="./plotmark-symbol.svg" alt="PlotMark logo" width="48" height="48">`;
   let filter={type:'All properties',area:'',category:'',id:'',sort:'Recent'}, listings=[], settings={};
   let listingPage=1;const listingPageSize=12;
   let adminUser=null, adminSection='Overview', adminRows=[], routeSeq=0, toastTimer, sponsored=null, deferredInstallPrompt=null, installPromptShown=false;
