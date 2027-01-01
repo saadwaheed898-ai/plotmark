@@ -741,3 +741,13 @@ html[lang="ur"] .footer-links{direction:rtl}
  .header .nav:has(.public-actions) .language-toggle{padding:7px 8px;font-size:10px}
  .hero h1{font-size:clamp(35px,9vw,44px)}
 }
+
+/* Roman Urdu and narrow-screen content wrapping */
+html[lang="ur-Latn"] body{direction:ltr;text-align:left;font-family:Arial,"Noto Sans",sans-serif;line-height:1.7}
+html[lang="ur-Latn"] .brand strong{letter-spacing:0}
+html[lang="ur-Latn"] .info-page,html[lang="ur-Latn"] .info-page *{direction:ltr;text-align:left}
+.info-page h1,.info-page h2,.info-page h3,.section-title,.hero h1{max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:normal}
+.info-page p,.info-page li,.field span,.notice,.subtle{overflow-wrap:anywhere;word-break:normal}
+html,body{max-width:100%;overflow-x:hidden}
+#modal{box-sizing:border-box;width:min(680px,calc(100vw - 24px))}
+@media(max-width:760px){.info-page{min-width:0;width:100%;padding-left:16px;padding-right:16px}.info-page h1,.info-page h2{font-size:clamp(24px,7vw,34px);line-height:1.45}.info-page p{font-size:15px;line-height:1.9}}
