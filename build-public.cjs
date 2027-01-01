@@ -1,6 +1,6 @@
 const fs=require('node:fs');
 const path=require('node:path');
-const root=__dirname;
+// Public allow-list build: never copy Admin source or admin-panel files.\nconst root=__dirname;
 const out=path.join(root,'public-dist');
 fs.rmSync(out,{recursive:true,force:true});
 fs.mkdirSync(out,{recursive:true});
