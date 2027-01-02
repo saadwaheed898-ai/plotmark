@@ -1262,7 +1262,6 @@
           <div class="admin-page-heading"><div><div class="eyebrow">WORKSPACE OVERVIEW</div><h2>Dashboard</h2></div></div>
           <div class="admin-quick-actions">
             <button class="primary" id="review-queue">Review submissions <span class="count-bubble">${pendingCount.count??0}</span></button>
-            <button id="new-admin-property">＋ &nbsp;New Property</button>
             <button id="admin-filter">▽ &nbsp;Filter</button>
           </div>
           <section class="admin-stats-grid" aria-label="Workspace statistics">
@@ -1281,7 +1280,6 @@
           </section>`;
         $('review-queue').onclick=()=>{adminSection='Submissions';adminPage();};
         $('all-pending').onclick=()=>{adminSection='Submissions';adminPage();};
-        $('new-admin-property').onclick=()=>{adminSection='Properties';adminPage().then(()=>setTimeout(()=>$('new-record')?.click(),0));};
         $('admin-filter').onclick=()=>{adminSection='Submissions';adminPage().then(()=>setTimeout(()=>$('record-search')?.focus(),0));};
         document.querySelectorAll('[data-pending-review],[data-pending-details]').forEach(btn=>btn.onclick=async()=>{const id=btn.dataset.pendingReview||btn.dataset.pendingDetails;const row=pending.find(x=>x.submission_id===id);if(row)review(row);});
         return;
@@ -1472,7 +1470,7 @@
     const [table,key,fields]=sections[section];
     const main=$('admin-main');
     main.innerHTML=`<div class="eyebrow">Management</div><div class="sectionhead"><h2>${esc(section)}</h2>
-      ${!['Submissions','Activity logs','Admin users'].includes(section)?'<button class="primary" id="new-record">＋ Add record</button>':''}</div>
+      ${!['Submissions','Properties','Activity logs','Admin users'].includes(section)?'<button class="primary" id="new-record">＋ Add record</button>':''}</div>
       ${field('Search records','record-search','search','','id="record-search" placeholder="Search…"')}<div id="records"></div>`;
     const draw=()=>{
       const q=$('record-search').value.toLowerCase();const rows=adminRows.filter(r=>JSON.stringify(r).toLowerCase().includes(q));
