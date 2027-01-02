@@ -1262,7 +1262,7 @@
           <div class="admin-page-heading"><div><div class="eyebrow">WORKSPACE OVERVIEW</div><h2>Dashboard</h2></div></div>
           <div class="admin-quick-actions">
             <button class="primary" id="review-queue">Review submissions <span class="count-bubble">${pendingCount.count??0}</span></button>
-            <button id="admin-filter">▽ &nbsp;Filter</button>
+            <button id="admin-filter">⌕ &nbsp;Search submissions</button>
           </div>
           <section class="admin-stats-grid" aria-label="Workspace statistics">
             <article class="admin-stat-card"><div class="admin-stat-top"><span>Submissions</span></div><strong>${submissionCount.count??0}</strong><small class="admin-stat-trend">↗ +${pendingCount.count??0} pending review</small></article>
@@ -1275,7 +1275,7 @@
             <div class="admin-pending-list">${pendingCards.length?pendingCards.map((p,i)=>`<article class="admin-pending-card">
               <div class="admin-pending-thumb">${p._thumb?'<img src="'+esc(p._thumb)+'" alt="">':p.category==='House'?'⌂':p.category==='Shop'?'▣':p.category==='Plot'?'▱':'▦'}</div>
               <div class="admin-pending-info"><span class="admin-pending-status">Pending Review</span><strong>${esc(p.title||'Untitled property')}</strong><small>⌖ ${esc(p.neighborhood||'Shahdadpur')}</small></div>
-              <div class="admin-pending-actions"><button type="button" class="primary" data-pending-review="${esc(p.submission_id)}">Approve</button><button type="button" data-pending-details="${esc(p.submission_id)}">View Details</button></div>
+              <div class="admin-pending-actions"><button type="button" class="primary" data-pending-review="${esc(p.submission_id)}">Review</button><button type="button" data-pending-details="${esc(p.submission_id)}">View Details</button></div>
             </article>`).join(''):'<div class="admin-empty"><span>✓</span><strong>All caught up</strong><p>No pending submissions right now.</p></div>'}</div>
           </section>`;
         $('review-queue').onclick=()=>{adminSection='Submissions';adminPage();};
