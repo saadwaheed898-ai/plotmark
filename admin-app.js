@@ -18,7 +18,8 @@
   let adminUser=null, adminSection='Overview', adminRows=[], routeSeq=0, toastTimer, sponsored=null, deferredInstallPrompt=null, installPromptShown=false;
   const publicCatalogueCacheKey='pm-public-catalogue-v1',publicSettingsCacheKey='pm-public-settings-v1';
   let offlineCatalogue=false,catalogueCachedAt=null;
-  let recoveryMode=location.hash.includes('type=recovery')||location.hash.includes('access_token=')||new URLSearchParams(location.search).get('type')==='recovery'||(new URLSearchParams(location.search).get('type')==='recovery'&&new URLSearchParams(location.search).has('token_hash'));
+  const recoveryParams=new URLSearchParams(location.search);
+  let recoveryMode=location.hash.includes('type=recovery')||location.hash.includes('access_token=')||recoveryParams.get('type')==='recovery'||recoveryParams.has('token_hash')||recoveryParams.has('code');
   const types=['Property for Sale','Property for Rent'];
   let categories=['Plot','House','Flat','Shop','Office','Residential','Commercial'];
   let cityAreas=["Janipura","Ali Chok","Hala Chok","hardaspura","Jatiya town","azeem bhatti chok","syed mohala","Gulshan-E-iqbal","kabeer town","Sawai Road","Tando Adam Chowk","Shah Latif Colony","Abro Mohala","Maldasi Road","Insaf City","Society","Madarsa Road","Rajput Colony","Mughal Para","Hala Road","Eidgah Road","Muhajir Colony","Somer faqir","Nawabshah Road","Mai Sohni"];
